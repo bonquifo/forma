@@ -1,8 +1,9 @@
 # FORMA user guide
 
 FORMA is a desktop CAD application for atomic structures: crystals, molecules, particles,
-atomic orbitals and nuclei. It runs entirely on your computer. It needs no account and makes no
-network connections, and it never runs code from the files it opens.
+atomic orbitals and nuclei. It runs entirely on your computer. It needs no account, and it never
+runs code from the files it opens. Its only network request is the [update check](#updates),
+which you can turn off.
 
 ## Contents
 
@@ -20,7 +21,8 @@ network connections, and it never runs code from the files it opens.
 12. [Rendering and images](#rendering-and-images)
 13. [Layout, accessibility and preferences](#layout-accessibility-and-preferences)
 14. [Background jobs, autosave and recovery](#background-jobs-autosave-and-recovery)
-15. [Scientific notes and limits](#scientific-notes-and-limits)
+15. [Updates](#updates)
+16. [Scientific notes and limits](#scientific-notes-and-limits)
 
 ## Getting started
 
@@ -322,6 +324,38 @@ discarded, not applied to the wrong state.
 While there are unsaved changes, FORMA autosaves every minute to your local application-data
 folder. If FORMA did not shut down normally, it offers the autosaved documents at the next
 launch. Saving or discarding them clears them.
+
+## Updates
+
+FORMA asks its releases page on github.com whether a newer version exists, a few seconds after it
+starts and then every 12 hours while it runs. The request sends nothing about you, your computer or
+your documents. Turn it off with **Edit ▸ Preferences ▸ Updates ▸ Check for updates
+automatically**; **View ▸ Help ▸ Check for updates…** (or the command palette) checks once.
+
+When a newer version exists, the title bar shows **New update available!** and its version
+(**Update to** in narrow windows). Click it to update:
+
+1. FORMA downloads the new version. The update window and the title bar show the progress. **Hide**
+   keeps it going while you work, and **Cancel** stops it.
+2. FORMA checks the download against the checksum published with the release and unpacks it. A
+   download that does not match is deleted and not installed.
+3. FORMA closes. If the document has unsaved changes, it asks you to save them first, as it does
+   when you quit. A running background job is stopped.
+4. The new version replaces the program folder, starts, reopens your document from its saved file
+   and says which version it was updated from. Settings, recent files and autosaves are kept, and
+   so are files you added to the program folder.
+
+If the new version does not start, FORMA puts the previous version back and starts it. The steps
+are logged in `update.log` in `%LOCALAPPDATA%\FORMA\FORMA`.
+
+Installed and portable copies both update in place. A portable folder keeps its name, so it may
+still contain the old version number. FORMA can only update itself where you are allowed to
+write; otherwise the update window links to the release, so you can download it there. The update
+packages are not code-signed: their integrity rests on the HTTPS connection to GitHub and on the
+checksum from the same release.
+
+Versions 1.0.0 and 1.0.1 have no updater. Install 1.1.0 over them once by hand; later versions
+then arrive this way.
 
 ## Scientific notes and limits
 

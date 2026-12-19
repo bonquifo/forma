@@ -1,16 +1,19 @@
 # Third-party notices
 
-FORMA 1.0 is built from its own source code plus the components below. Versions and
+FORMA is built from its own source code, released under the MIT License (`LICENSE.txt`), plus
+the components below. Versions and
 archive SHA-256 checksums are pinned in `deps.lock.json`. The full license texts are in the
 `licenses/` folder of the installed application (they are copied from the pinned source
 archives by `tools/package.ps1`).
 
-FORMA makes no network connections. It does not collect telemetry and has no account or
-online service.
+FORMA's only network connection is its update check: it reads the newest release's
+`SHA256SUMS.txt` from github.com and, when you choose to update, downloads the portable package
+from the same release (see Updates in the user guide). It can be turned off in Preferences. FORMA
+does not collect telemetry and has no account or online service.
 
 | Component | Version | License | How it is used |
 |---|---|---|---|
-| Qt (qtbase, qtdeclarative, qtshadertools, qtsvg, qtimageformats) | 6.12.1 | LGPL-3.0-only | Linked dynamically: application framework, Qt Quick UI, QRhi graphics abstraction (Vulkan / Direct3D / OpenGL) |
+| Qt (qtbase, qtdeclarative, qtshadertools, qtsvg, qtimageformats) | 6.12.1 | LGPL-3.0-only | Linked dynamically: application framework, Qt Quick UI, QRhi graphics abstraction (Vulkan / Direct3D / OpenGL), Qt Network with the Windows (Schannel) TLS backend for the update check |
 | RDKit | Release_2026_09_3 | BSD-3-Clause | Linked statically: SMILES parsing, sanitization, hydrogens, stereochemistry (CIP), ETKDG embedding, MMFF94/UFF relaxation |
 | RingDecomposerLib (bundled with RDKit) | 1.1.3 | BSD-3-Clause | Ring perception inside RDKit |
 | Eigen (headers used by RDKit) | as shipped with RDKit | MPL-2.0 | Linear algebra inside RDKit |
@@ -59,4 +62,4 @@ they are not. Neither is used to make network connections.
 ## Fonts and icons
 
 The interface uses the operating-system font (Segoe UI on Windows). It ships no third-party
-font files. All icons in `resources/icons/` (97 SVG line icons) and the application icon were drawn for FORMA.
+font files. All icons in `resources/icons/` (98 SVG line icons) and the application icon were drawn for FORMA.

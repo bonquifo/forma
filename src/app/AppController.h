@@ -3,6 +3,7 @@
 #pragma once
 #include "SavedViewsModel.h"
 #include "SceneTreeModel.h"
+#include "Updater.h"
 #include "core/Commands.h"
 #include "core/Document.h"
 #include "core/Selection.h"
@@ -131,6 +132,7 @@ public:
     QObject* views() { return &m_views; }
     QObject* jobs() { return &m_jobs; }
     JobManager& jobManager() { return m_jobs; }
+    Updater* updater() const { return m_updater; }
     QString inspectorKind() const { return m_inspectorKind; }
     QString inspectorTitle() const { return m_inspectorTitle; }
     QVariantMap inspector() const { return m_inspector; }
@@ -343,6 +345,7 @@ signals:
     void defaultLayoutRequested();
 
 private:
+    Updater* m_updater = nullptr;   // update check and self-update (QML singleton "Updater")
     friend class SceneTreeModel;
     friend class SavedViewsModel;
     // core plumbing

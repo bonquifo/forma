@@ -138,6 +138,8 @@ void AppController::buildActions() {
     add("help.shortcuts", tr("Keyboard shortcuts"), "F1", tr("Help"), [this] { emit requestDialog(QStringLiteral("shortcuts")); });
     add("help.guide", tr("User guide"), "", tr("Help"), [this] { emit requestDialog(QStringLiteral("guide")); });
     add("help.notices", tr("Third-party notices"), "", tr("Help"), [this] { emit requestDialog(QStringLiteral("notices")); });
+    add("help.updates", tr("Check for updates\u2026"), "", tr("Help"), [this] { m_updater->check(true); emit requestDialog(QStringLiteral("update")); },
+        [this] { return m_updater->configured(); });
     add("help.about", tr("About FORMA"), "", tr("Help"), [this] { emit requestDialog(QStringLiteral("about")); });
     Q_UNUSED(always);
     m_actionIndex.clear();

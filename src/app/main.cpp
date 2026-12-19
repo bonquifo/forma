@@ -2,6 +2,8 @@
 // verified fallback), QML shell, and the command-line screenshot / benchmark modes.
 #include "AppController.h"
 #include "SavedViewsModel.h"
+#include "UpdateInstall.h"
+#include "Updater.h"
 #include "render/GpuCalibration.h"
 #include "render/GpuInfo.h"
 #include "render/PathTracer.h"
@@ -13,6 +15,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QImageReader>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -59,7 +62,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 
 #ifndef FORMA_VERSION
-#define FORMA_VERSION "1.0.1"
+#define FORMA_VERSION "1.1.0"
 #endif
 
 static QElapsedTimer g_startTimer;
@@ -273,6 +276,10 @@ static double percentile(std::vector<double> v, double p) {
 }
 
 int main(int argc, char* argv[]) {
+    // "--apply-update": this FORMA.exe is a downloaded new version, started by the old one to put
+    // itself in place of the program folder (UpdateInstall.cpp). No window, GPU or QML is involved.
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--apply-update") == 0) return update::runUpdateInstaller(argc, argv);
     g_startTimer.start();
     qInstallMessageHandler(messageHandler);
     // --scale is an absolute UI scale (1 = 100 %, 1.5 = 150 %), independent of the monitor's own
@@ -317,12 +324,41 @@ int main(int argc, char* argv[]) {
     QCommandLineOption optExportSamples(QStringLiteral("export-samples"), QStringLiteral("--export samples per pixel (default 64 raster, 256 path traced)."), QStringLiteral("N"));
     QCommandLineOption optDialog(QStringLiteral("dialog"), QStringLiteral("Screenshot: open this dialog first (preferences, exportImage, about, shortcuts)."), QStringLiteral("name"));
     QCommandLineOption optCalibrate(QStringLiteral("calibrate"), QStringLiteral("Measure the GPU (reference frames per quality tier), print the result as JSON and exit."));
+    QCommandLineOption optCheckUpdate(QStringLiteral("check-update"), QStringLiteral("Ask the release page whether a newer FORMA exists, print the result as JSON and exit."));
     QCommandLineOption optSettleTimeout(QStringLiteral("settle-timeout"), QStringLiteral("Screenshot: capture after this many seconds even if the scene has not settled (default 60)."), QStringLiteral("seconds"), QStringLiteral("60"));
     cli.addOptions({optScreenshot, optScene, optSize, optScale, optBench, optAtoms, optFrames, optBackend, optNoRecovery, optLayout, optPathTrace, optSelect,
-                    optGpuInfo, optGpu, optQuality, optNavigate, optDialog, optCalibrate, optSettleTimeout,
+                    optGpuInfo, optGpu, optQuality, optNavigate, optDialog, optCalibrate, optSettleTimeout, optCheckUpdate,
                     optExport, optExportSize, optExportRenderer, optExportSamples});
     cli.addPositionalArgument(QStringLiteral("file"), QStringLiteral("Project (.forma) or structure file to open."));
     cli.process(app);
+
+    if (cli.isSet(optCheckUpdate)) {
+        Updater u;
+        QJsonObject o;
+        o["current"] = u.currentVersion();
+        o["releases"] = u.releasesUrl();
+        if (u.configured()) {
+            QEventLoop loop;
+            QObject::connect(&u, &Updater::stateChanged, &loop, [&] { if (u.state() != QLatin1String("checking")) loop.quit(); });
+            u.check(true);
+            if (u.state() == QLatin1String("checking")) loop.exec();
+            o["state"] = u.state();
+            o["latest"] = u.latestVersion();
+            o["updateAvailable"] = u.updateAvailable();
+            if (u.state() == QLatin1String("error")) o["error"] = u.message();
+            if (u.updateAvailable()) {
+                const QString problem = u.installProblem();
+                o["canInstall"] = problem.isEmpty();
+                if (!problem.isEmpty()) o["installProblem"] = problem;
+            }
+        } else {
+            o["state"] = QStringLiteral("error");
+            o["error"] = QStringLiteral("this build has no update source (FORMA_UPDATE_URL is empty)");
+        }
+        fputs(QJsonDocument(o).toJson().constData(), stdout);
+        fflush(stdout);
+        return o["state"].toString() == QLatin1String("error") ? 1 : 0;
+    }
 
     const bool exportMode = cli.isSet(optExport);
     const bool screenshotMode = cli.isSet(optScreenshot) && !exportMode;
@@ -436,6 +472,7 @@ int main(int argc, char* argv[]) {
     const bool navigateBench = benchMode && cli.isSet(optNavigate);
     controller->initGraphics(cli.value(optQuality), automation && !navigateBench, backend);
     qmlRegisterSingletonInstance("Forma", 1, 0, "App", controller);
+    qmlRegisterSingletonInstance("Forma", 1, 0, "Updater", controller->updater());
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumbs"), ThumbnailProvider::instance());
@@ -699,7 +736,16 @@ int main(int argc, char* argv[]) {
         QTimer::singleShot(10 * 60 * 1000, &app, [&app] { fprintf(stderr, "benchmark timeout\n"); app.exit(5); });
     }
 
-    if (!automation) controller->startSession(!cli.isSet(optNoRecovery));
+    if (!automation) {
+        controller->startSession(!cli.isSet(optNoRecovery));
+        // Update check (Preferences > Updates). Not in automation modes, so tests make no network requests.
+        Updater* updater = controller->updater();
+        updater->startAutomaticChecks();
+        // Once a frame is on screen: tell a waiting update installer that this version started.
+        QObject::connect(window, &QQuickWindow::frameSwapped, updater, [updater] {
+            QTimer::singleShot(1000, updater, [updater] { updater->startupMaintenance(); });
+        }, Qt::SingleShotConnection);
+    }
     const int rc = app.exec();
     engine.clearComponentCache();
     return rc;

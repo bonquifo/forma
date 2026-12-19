@@ -102,6 +102,56 @@ Rectangle {
         anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
+        // "New update available! x.y.z": one click downloads, installs and restarts (Main.qml startUpdate)
+        AbstractButton {
+            id: updateBtn
+            readonly property string st: Updater.state
+            visible: Updater.updateAvailable
+            anchors.verticalCenter: parent.verticalCenter
+            implicitHeight: 30
+            implicitWidth: updRow.implicitWidth + 22
+            hoverEnabled: true
+            text: {
+                var v = Updater.latestVersion
+                if (st === "downloading" || st === "preparing") return qsTr("Updating to %1\u2026 %2 %").arg(v).arg(Math.round(Updater.progress * 100))
+                if (st === "ready") return qsTr("Restart to update to %1").arg(v)
+                if (st === "installing") return qsTr("Restarting\u2026")
+                return bar.width < 1280 ? qsTr("Update to %1").arg(v) : qsTr("New update available! %1").arg(v)
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            contentItem: Item {
+                implicitWidth: updRow.implicitWidth
+                implicitHeight: updRow.implicitHeight
+                Row {
+                    id: updRow
+                    anchors.centerIn: parent
+                    spacing: 7
+                    FIcon { name: "update"; size: 16; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                    Text {
+                        text: updateBtn.text
+                        color: Theme.accent
+                        font.pixelSize: Theme.fontSize
+                        font.weight: Font.Medium
+                        font.features: { "tnum": 1 }
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
+            background: Rectangle {
+                radius: Theme.radius
+                color: updateBtn.down ? Theme.alpha(Theme.accent, 0.30) : (updateBtn.hovered ? Theme.alpha(Theme.accent, 0.22) : Theme.alpha(Theme.accent, 0.13))
+                border.width: updateBtn.visualFocus ? 1.5 : 1
+                border.color: updateBtn.visualFocus ? Theme.focus : Theme.alpha(Theme.accent, 0.5)
+            }
+            FToolTip {
+                visible: updateBtn.hovered
+                text: updateBtn.st === "ready" ? qsTr("Close FORMA %1, install %2 and open it again").arg(Updater.currentVersion).arg(Updater.latestVersion)
+                                               : qsTr("You have FORMA %1. Download %2, install it and restart.").arg(Updater.currentVersion).arg(Updater.latestVersion)
+            }
+            onClicked: ApplicationWindow.window.startUpdate()
+        }
+        Item { visible: updateBtn.visible; width: 6; height: 1 }
         FToolButton {
             iconName: "undo"; iconSize: 20; implicitWidth: 36
             enabled: App.canUndo; tip: App.canUndo ? qsTr("Undo %1").arg(App.undoText) : qsTr("Nothing to undo"); shortcutText: "Ctrl+Z"
@@ -258,6 +308,7 @@ Rectangle {
             ActionItem { actionId: "help.shortcuts" }
             ActionItem { actionId: "help.guide" }
             ActionItem { actionId: "help.notices" }
+            ActionItem { actionId: "help.updates" }
             ActionItem { actionId: "help.about" }
         }
     }

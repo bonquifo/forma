@@ -21,6 +21,10 @@ FDialog {
     FInfoRow { label: "RDKit"; value: App.rdkitVersion; labelWidth: 120 }
     FInfoRow { label: "Gemmi"; value: App.gemmiVersion; labelWidth: 120 }
     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.textMuted; font.pixelSize: 12
-           text: qsTr("FORMA runs entirely on this computer. It makes no network connections and sends no data anywhere. See Help › Third-party notices for licences.") }
-    footer: [ Item { Layout.fillWidth: true }, FButton { kind: "primary"; text: qsTr("Close"); onClicked: d.close() } ]
+           text: qsTr("FORMA runs entirely on this computer. Its only network request is the update check (Edit › Preferences › Updates), which sends nothing about you or your work. FORMA is open source under the MIT License; Help › Third-party notices lists the components it uses and their licences.") }
+    footer: [
+        FButton { visible: Updater.configured; text: qsTr("Check for updates"); onClicked: { d.close(); App.trigger("help.updates") } },
+        Item { Layout.fillWidth: true },
+        FButton { kind: "primary"; text: qsTr("Close"); onClicked: d.close() }
+    ]
 }

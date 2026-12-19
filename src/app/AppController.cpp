@@ -38,6 +38,7 @@ AppController* AppController::create(QQmlEngine*, QJSEngine*) {
 
 AppController::AppController(QObject* parent) : QObject(parent), m_doc(std::make_unique<Document>()), m_tree(this), m_views(this) {
     if (!g_app) g_app = this;
+    m_updater = new Updater(this);
     m_pathTracer = std::make_unique<PathTraceRunner>();
     connect(m_pathTracer.get(), &PathTraceRunner::progress, this, [this](int samples, int target, const QString& url, const QString& device) {
         m_ptSamples = samples;

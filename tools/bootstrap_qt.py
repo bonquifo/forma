@@ -4,7 +4,7 @@ Usage:  .deps/venv/Scripts/python tools/bootstrap_qt.py
 
 Fetches the official Qt online-repository archives over HTTPS, verifies the
 published SHA-1 for each archive, and extracts them with py7zr. Nothing is
-uploaded. The installed application never performs network access.
+uploaded. (The installed application's only network access is its update check.)
 """
 from __future__ import annotations
 

@@ -217,6 +217,11 @@ jobs:
           No CUDA toolkit or other runtime is needed. NVIDIA GPUs with a current driver use the CUDA path
           tracer; other GPUs and integrated graphics are measured on first start. The executables are not
           code-signed, so Windows SmartScreen may ask for confirmation. Compare downloads with `SHA256SUMS.txt`.
+
+          FORMA 1.1.0 and later update themselves: when a newer release is published here, the title bar
+          shows "New update available!", and one click downloads, verifies and installs it, then restarts
+          FORMA. The check can be turned off in Edit > Preferences > Updates. Versions 1.0.0 and 1.0.1
+          cannot update themselves, so install a newer version over them once by hand.
           EOF
           sed -i "s/<version>/${TAG#v}/g" notes.md
           gh release create "$TAG" dist/*.zip dist/*-setup.exe dist/SHA256SUMS.txt \

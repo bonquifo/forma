@@ -1,12 +1,14 @@
-# FORMA 1.0.0 test report
+# FORMA 1.1.0 test report
 
 Date: 2026-12-18. Build: Release, MSVC 14.50, Qt 6.12.1, RDKit 2026.09.3, Gemmi 0.7.5, CUDA 13.1 (static runtime).
 Machine: Windows 11 Home 10.0.26300, AMD Ryzen 9 9950X, NVIDIA GeForce RTX 5090 plus an AMD
 Radeon iGPU, 3840 × 2160 display at 150 % scaling. NVIDIA driver 621.47. FORMA detects the RTX 5090 as the
 **Ultra** tier, and every measurement below uses that automatic choice unless it says otherwise.
 Release packages are built by GitHub Actions (MSVC 14.52, CUDA 13.5.1); see Continuous integration.
-Version 1.0.1 changes only packaging and the version recorded in project files, so the measurements
-below, made with 1.0.0, apply to it unchanged.
+Version 1.0.1 changes only packaging and the version recorded in project files. Version 1.1.0 adds
+the self-update and the MIT license; rendering, science and performance code are unchanged, so the
+measurements below, made with 1.0.0, still apply. All test suites, the packaging launch check and
+the update tests were run again with 1.1.0 on 2026-12-19 (see Self-update).
 
 Reproduce everything below with:
 
@@ -15,13 +17,14 @@ powershell -File tools\build.ps1 -Preset release
 powershell -File tools\test.ps1                  # or: ctest --test-dir build\release
 powershell -File tools\make_screenshots.ps1      # screenshots and reference comparisons
 powershell -File tools\package.ps1               # packages and clean-environment launch check
+powershell -File tools\test_update.ps1           # self-update of an installed copy (add -Rollback for the restore)
 ```
 
 ## Summary
 
 | Area | Result |
 |---|---|
-| Unit and integration tests | **92 test functions in 7 suites plus 15 cross-backend and cross-GPU image comparisons: all pass** (`ctest`: 11/11 tests, including 3 GUI smoke runs) |
+| Unit and integration tests | **106 test functions in 8 suites plus 15 cross-backend and cross-GPU image comparisons: all pass** (`ctest`: 12/12 tests, including 3 GUI smoke runs) |
 | Scientific validation | All checks against independent references pass (see below) |
 | Performance | Targets met at the Ultra tier: default scenes 312–846 fps in a 4K window (target 60); 97,336 atoms at 163 fps (target 30) |
 | GPU detection and tuning | RTX 5090 detected through DXGI and NVML and classified Ultra; the integrated AMD GPU detected as integrated and measured Minimal on Vulkan, Direct3D 12 and Direct3D 11; adapter selection verified for both GPUs; 19 classification cases for other NVIDIA GPUs pass |
@@ -30,6 +33,7 @@ powershell -File tools\package.ps1               # packages and clean-environmen
 | Screenshots | 15 live captures, including 1586 × 992 at 100 %, 3840 × 2160, 1280 × 800 and 150 %; 6 side-by-side comparisons with the references |
 | Packaging | Portable ZIP and per-user installer built. The staged app starts and renders with only System32 on PATH, on Vulkan, Direct3D 12, Direct3D 11, OpenGL and WARP |
 | Rendering consistency | All five graphics backends render the same image (see Rendering consistency across backends) |
+| Self-update | An installed 1.1.0 found a newer release on a local test server, showed **New update available!**, downloaded and verified it with a progress bar, replaced its program folder, kept the user's files and restarted itself. A release that cannot start was rolled back to 1.1.0. The check against the real releases page works from a clean environment |
 | Continuous integration | Every push to `master` is built, tested and packaged on a GitHub-hosted Windows Server 2025 runner without a GPU; all suites pass there (hardware-specific cases skip). The package built there runs on the RTX 5090 with the CUDA path tracer |
 | Open defects | None known. Two backend-specific lighting defects were found and fixed (same section); the first CI runs found four more, all fixed (see Continuous integration) |
 
@@ -46,6 +50,7 @@ Reports are written to `build/release/test-reports/` as text and JUnit XML. Coun
 | `tst_jobs` | 3 | Background jobs complete, cancel, and report failure |
 | `tst_app` | 22 | Drives the real `AppController`: launch-scene status and plane facts; plane edits (one undo step each); slider previews are not history; (000) rejected; supercell pending apply; torsion apply/revert/one undo step; Apply/Revert/Stay guard; atom delete → vacancy → undo; element substitution; distance measurement; orbital state change and invalid isovalue; drill-down and back with selection kept; .forma save/reload; CIF/XYZ/PDB/SDF/GLB/Cube export; image sizes beyond the hardware limit are refused (raster and path traced); SMILES job; relax job is one undo step; layouts and the action registry; every sample saves and reloads identically; the Graphics processor setting; measuring the integrated GPU (measured tier applied, cached per backend, raster exports limited by time) |
 | `tst_gpu` | 19 (43 cases) | NVIDIA tier classification for 19 GPUs and synthetic cases (RTX 50/40/30/20 series, GTX 1080 Ti, laptop derating, memory floors, pre-Turing cap, no NVML); other vendors and software rasterizers; tier names; render profiles never get cheaper at a higher tier, and High equals the built-in defaults; export and capture memory limits; adapter matching by PCI id and by OpenGL renderer string; detection on this machine; integrated GPUs (memory budget from shared memory), the Windows per-app GPU preference, adapter choice (command line, setting, Windows, automatic); calibration budgets, tier decision, cache round trip and tampering, the export time limit, and a measurement of each GPU in this machine; Windows' Basic Render Driver is classified as software; CUDA device probe; CUDA versus CPU path tracer on three scenes, with and without the denoiser (mean luminance within 0.5 %). CUDA cases are skipped on machines without an NVIDIA GPU |
+| `tst_update` | 14 | Checksum file parsing and version comparison; the test feed is accepted only on this computer; against a local HTTP feed: newer release found, up to date, failed check (status shown); download, SHA-256 check and unpacking with progress; a damaged download is refused and deleted; a developer build (no file list next to it) does not replace itself; archive entries that are absolute, on a drive or climb out with `..` are refused; `\` entry names (Windows PowerShell 5.1) unpack; the program folder is replaced with user files and the uninstall script kept; a folder in use is left alone; installing into a folder without FORMA, over the package's own folder or from a package without its file list is refused |
 | `tst_backends` | 15 | Renders the silicon and orbital scenes with the real `FORMA.exe` on Direct3D 11, Vulkan, OpenGL and WARP, and on the integrated GPU (if there is one) with Vulkan, Direct3D 12 and Direct3D 11, and compares each image with Direct3D 12 on the default GPU: fewer than 0.75 % of viewport pixels may differ by more than 16 grey levels, and mean luminance must agree within 5 %. Every run uses `--quality high`, so all adapters render with the same profile. A 4K export with 16 samples on the integrated GPU is compared with the default GPU's at Minimal. A backend that is not available is skipped: FORMA reports the fallback at startup, and the test stops that run there. The WARP renders must come from the Basic Render Driver, not the GPU. About 100 s |
 | `smoke_silicon`, `smoke_conformer`, `smoke_orbital` | 3 | Start `FORMA.exe` in screenshot mode for each launch scene and require a clean exit, a plausible PNG, no QML warnings, and a scene that settled within 180 s (`--settle-timeout`; FORMA reports whether it settled or was captured at the limit). Each takes about 4 s here, and up to about a minute for the orbital scene on the CI runner's software rasterizer (51 s here on WARP limited to 2 cores) |
 
@@ -342,11 +347,55 @@ was fixed, and `tst_backends` now fails if a WARP render does not come from the 
 Measured since the fix, WARP renders the silicon and orbital scenes identically to Direct3D 12 on
 the RTX 5090 at the same profile (0.00 % of viewport pixels differ).
 
+## Self-update
+
+Measured 2026-12-19 with the 1.1.0 package built here.
+
+**Against the real releases page.** The packaging launch check runs the staged `FORMA.exe
+--check-update` with PATH reduced to System32. It reached github.com over TLS (Qt's Schannel
+backend, the only TLS plugin shipped) and reported `upToDate, newest release 1.0.1 (this is 1.1.0)`.
+No account or token is involved: the check reads the public `SHA256SUMS.txt` of the newest release.
+
+**End to end** (`tools/test_update.ps1`, about 35 s). The script installs the 1.1.0 setup into a
+scratch folder (without Start menu, file association or Settings ▸ Apps entry), adds a file of
+the user's to the program folder, and serves a fake release 9.9.9 (the same build repackaged with
+a marker file) from 127.0.0.1 at 3 MB/s. It then starts the installed FORMA and clicks the title
+bar notice through UI Automation:
+
+| Step | Observed |
+|---|---|
+| Notice | "New update available! 9.9.9" in the title bar after the first check (8 s after start) |
+| Download | Title bar "Updating to 9.9.9… 31 %"; update window "Downloading FORMA 9.9.9… 8.5 of 27.4 MB" with its progress bar |
+| Verify and unpack | SHA-256 matched the release's `SHA256SUMS.txt`; package unpacked into `%LOCALAPPDATA%\FORMA\FORMA\updates\9.9.9` |
+| Install | FORMA closed (exit code 0); the new version replaced the program folder in about 1 s |
+| Restart | The updated FORMA started by itself and showed "FORMA was updated from 1.1.0 to …" (the run had no saved document open, so reopening one was not exercised) |
+| Result | Marker file present, the user's file and `uninstall.ps1` kept, previous folder removed, no `.new-update`/`.old-update`/`.failed-update` left; `update.log`: "FORMA 9.9.9 started; previous version removed" |
+
+The toast in that run reads "updated from 1.1.0 to 1.1.0", because the fake 9.9.9 package contains
+the 1.1.0 executable and FORMA names the version it was built as.
+
+**Rollback** (`tools/test_update.ps1 -Rollback`). The fake 9.9.9 lacks its QtQuick.Layouts module,
+so its installer part (which uses no QML) runs but the application cannot start. Observed: the new
+version exited with code 2, the installer restored 1.1.0, said "FORMA 9.9.9 did not start on this
+computer, so FORMA 1.1.0 was restored.", and started 1.1.0 again; the user's file was kept and no
+update folders were left. `update.log`: "FORMA 9.9.9 did not start (exit code 0x2); restoring 1.1.0",
+"FORMA 1.1.0 restored".
+
+The first end-to-end run failed at unpacking: Windows PowerShell 5.1's `Compress-Archive` stores
+`\` in ZIP entry names, which Qt's ZIP reader lists with `/` but cannot read back. Packages are now
+written with `/` (`tools/ziputil.ps1`), and the updater also reads `\` names (unit-tested).
+
+Not tested: an update between two published GitHub releases (possible once 1.1.0 and a later
+version are published); reopening a saved document after the restart; and a program folder the
+user cannot write to (FORMA then refuses before downloading and links to the release page).
+
 ## Packaging and clean-environment launch
 
 `tools/package.ps1` produced (SHA-256 in `dist/SHA256SUMS.txt`):
 
 * `dist/FORMA-1.0.0-win64/`: 314 files, 71 MB, app-local MSVC runtime, no debug or import files
+  (1.1.0: 317 files, 72 MB; adds Qt Network, its Schannel TLS plugin, `LICENSE.txt` and the
+  `forma-files.txt` file list the updater uses)
 * `dist/FORMA-1.0.0-win64-portable.zip` (27 MB)
 * `dist/FORMA-1.0.0-win64-setup.exe` (27 MB; IExpress self-extractor with a per-user install script;
   not code-signed)
@@ -367,7 +416,7 @@ variables set, and a forced graphics backend. Viewport luminance was measured fr
 | OpenGL 3.3 | Starts and renders | 90.1 |
 | Direct3D 12 on WARP (software) | Starts and renders | 88.6 |
 
-Measured 2026-12-19. WARP is reported as a software device, so it renders at the Minimal profile
+Measured 2026-12-19 with 1.0.1, and again with 1.1.0 (same values). WARP is reported as a software device, so it renders at the Minimal profile
 (no MSAA, lighter ambient occlusion), which makes the viewport slightly darker; the earlier value
 of 90.9 was most likely measured on the GPU (see the correction above). Before the lighting fixes,
 the values were 93.6 / 93.7 / 61.5 / 90.2 / 94.0. Vulkan, D3D12 and WARP were brighter then
@@ -421,6 +470,7 @@ The first runs found and fixed:
    the Mesa DLL is not shipped. A request for OpenGL on such a machine falls back to another API.
 2. **CI covers the software path only.** Vulkan, OpenGL, CUDA and integrated-GPU rendering are
    tested on this machine, not on the GPU-less CI runner. Release binaries are not code-signed.
+   The end-to-end update test opens a window and runs here, not in CI.
 3. Integrated graphics was measured on one entry-level AMD GPU (2 compute units). It runs the
    sample scenes at Minimal (5–31 ms per 1080p frame at rest). The 30 fps / 100k-atom target has
    not been met or measured on integrated graphics. Intel integrated GPUs, AMD and Intel discrete
@@ -432,3 +482,6 @@ The first runs found and fixed:
 5. A raster export renders each sample in a single GPU submission. On GPUs slower than the one
    measured, the speed-based export limit is an estimate from the measured tier, not a guarantee
    against a GPU reset.
+6. **Updates are not signed.** Their integrity rests on HTTPS to github.com and on the checksum
+   published with the same release, so whoever can publish releases in the repository can ship
+   an update. Versions 1.0.0 and 1.0.1 have no updater and need one manual install of 1.1.0.

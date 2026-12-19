@@ -4,12 +4,15 @@ import QtQuick.Layouts
 import FormaUI
 
 // Modal dialog frame: title, content column, footer buttons. Esc closes (reject).
+// The content scrolls when the window is too short to show all of it.
 Popup {
     id: dlg
     property string title
     property alias footer: footerRow.data
     default property alias content: body.data
     property int dialogWidth: 460
+    // room for the content: the window height less the margins, title and footer
+    readonly property real maxBodyHeight: (parent ? parent.height : 800) - 40 - (titleText.implicitHeight + 32) - (footerRow.implicitHeight + 38)
     signal accepted()
     signal rejected()
     modal: true
@@ -30,6 +33,7 @@ Popup {
         Accessible.role: Accessible.Dialog
         Accessible.name: dlg.title
         Text {
+            id: titleText
             text: dlg.title
             color: Theme.text
             font.pixelSize: 17
@@ -40,12 +44,22 @@ Popup {
             wrapMode: Text.WordWrap
             Accessible.role: Accessible.Heading
         }
-        ColumnLayout {
-            id: body
+        Flickable {
+            id: scroller
             Layout.fillWidth: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            spacing: 10
+            Layout.preferredHeight: Math.min(body.implicitHeight, Math.max(120, dlg.maxBodyHeight))
+            contentWidth: width
+            contentHeight: body.implicitHeight
+            interactive: contentHeight > height + 1
+            clip: interactive
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: scroller.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+            ColumnLayout {
+                id: body
+                x: 20
+                width: scroller.width - 40
+                spacing: 10
+            }
         }
         RowLayout {
             id: footerRow

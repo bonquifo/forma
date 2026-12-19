@@ -23,6 +23,41 @@ FDialog {
     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.textMuted; font.pixelSize: 12
            text: qsTr("Reduce motion and high contrast follow the Windows accessibility settings at first launch. Autosave runs every minute while there are unsaved changes.") }
 
+    // ---------------------------------------------------------------- updates
+    readonly property string updateStatus: {
+        switch (Updater.state) {
+        case "checking": return qsTr("Checking\u2026")
+        case "upToDate": return qsTr("FORMA %1 is up to date").arg(Updater.currentVersion)
+        case "available": case "downloading": case "preparing": case "ready": case "installing":
+            return qsTr("FORMA %1 is available").arg(Updater.latestVersion)
+        case "error": return qsTr("The last check failed")
+        default: return Updater.lastChecked !== "" ? qsTr("Last checked %1").arg(Qt.formatDateTime(new Date(Updater.lastChecked), "d MMM yyyy, hh:mm"))
+                                                   : qsTr("Not checked yet")
+        }
+    }
+    Rectangle { visible: Updater.configured; Layout.fillWidth: true; Layout.topMargin: 6; implicitHeight: 1; color: Theme.separator }
+    Text { visible: Updater.configured; text: qsTr("Updates"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading }
+    FRow {
+        visible: Updater.configured
+        label: qsTr("Check for updates automatically"); labelWidth: 260; Item { Layout.fillWidth: true }
+        FSwitch { checked: Updater.autoCheck; onToggled: Updater.autoCheck = checked; Accessible.name: qsTr("Check for updates automatically") }
+    }
+    FRow {
+        visible: Updater.configured
+        label: d.updateStatus; labelWidth: 330; secondary: true
+        Item { Layout.fillWidth: true }
+        FButton {
+            text: qsTr("Check now")
+            enabled: ["checking", "downloading", "preparing", "installing"].indexOf(Updater.state) < 0
+            onClicked: { d.close(); App.trigger("help.updates") }
+        }
+    }
+    Text {
+        visible: Updater.configured
+        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.textMuted; font.pixelSize: 12
+        text: qsTr("FORMA asks its releases page on github.com for the newest version when it starts and every 12 hours. The request sends nothing about you or your work.")
+    }
+
     // ---------------------------------------------------------------- graphics
     readonly property var g: App.graphics
     Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; implicitHeight: 1; color: Theme.separator }

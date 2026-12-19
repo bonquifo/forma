@@ -1,8 +1,9 @@
 # Builds the FORMA release packages under dist\:
-#   dist\FORMA-<ver>-win64\                 staged application folder (portable: runs in place)
+#   dist\FORMA-<ver>-win64\                 staged application folder (portable: runs in place; its file list is forma-files.txt)
 #   dist\FORMA-<ver>-win64-portable.zip     the same folder as a ZIP archive
 #   dist\FORMA-<ver>-win64-setup.exe        per-user installer (IExpress self-extractor + install.ps1)
-# Then checks that the staged copy starts and renders with no development tools on PATH.
+# Then checks that the staged copy starts and renders with no development tools on PATH, and that its
+# update check reaches the releases page (TLS through Windows' Schannel).
 # Nothing is signed or uploaded.
 # Usage: powershell -File tools\package.ps1 [-Build] [-SkipInstaller] [-CheckBackends default,d3d11,d3d12,opengl,warp]
 # -CheckBackends limits the launch check (CI runners have no GPU: no Vulkan driver, no hardware OpenGL).
@@ -11,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 # "-CheckBackends a,b" arrives as one string with powershell -File: accept both forms
 $CheckBackends = @($CheckBackends | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 . (Join-Path $PSScriptRoot 'env.ps1')
+. (Join-Path $PSScriptRoot 'ziputil.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 # the version is defined once, in CMakeLists.txt (project(FORMA VERSION x.y.z))
 $m = Select-String -Path (Join-Path $root 'CMakeLists.txt') -Pattern 'project\(FORMA VERSION ([0-9]+\.[0-9]+\.[0-9]+)' | Select-Object -First 1
@@ -34,9 +36,10 @@ try {
     Copy-Item $exe $stage
     $wdq = Join-Path $root '.deps\qt\bin\windeployqt.exe'
     if (-not (Test-Path $wdq)) { throw 'windeployqt.exe not found under .deps\qt\bin' }
-    # No QML debugger, TLS, network-information or touch plugins: FORMA is offline and not debuggable in release.
+    # No QML debugger, network-information or touch plugins. TLS (for the update check) uses Windows' own
+    # Schannel; the OpenSSL and certificate-only backends are removed below.
     & $wdq --release --qmldir (Join-Path $root 'src\app\qml') --no-translations --no-compiler-runtime `
-        --no-system-dxc-compiler --no-opengl-sw --skip-plugin-types qmltooling,tls,networkinformation,generic `
+        --no-system-dxc-compiler --no-opengl-sw --skip-plugin-types qmltooling,networkinformation,generic `
         --dir $stage (Join-Path $stage 'FORMA.exe') | Out-File -Encoding utf8 (Join-Path $root 'build\windeployqt.log')
     if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed (see build\windeployqt.log)' }
     # FORMA pins the Basic Controls style (main.cpp), so the other styles are never loaded.
@@ -45,10 +48,12 @@ try {
         if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
         Get-ChildItem $stage -Filter "Qt6QuickControls2$style*.dll" | Remove-Item -Force
     }
-    foreach ($leftover in 'qmltooling', 'tls', 'networkinformation', 'generic') {
+    foreach ($leftover in 'qmltooling', 'networkinformation', 'generic') {
         $dir = Join-Path $stage $leftover
         if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     }
+    Get-ChildItem (Join-Path $stage 'tls') -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'qschannelbackend.dll' } | Remove-Item -Force
+    if (-not (Test-Path (Join-Path $stage 'tls\qschannelbackend.dll'))) { throw 'windeployqt did not deploy tls\qschannelbackend.dll (needed by the update check)' }
 
     # MSVC runtime DLLs next to the executable (app-local deployment, no admin redistributable needed)
     $crt = Get-ChildItem -Directory (Join-Path $env:VCToolsRedistDir 'x64') -Filter 'Microsoft.VC*.CRT' | Select-Object -First 1
@@ -85,6 +90,12 @@ try {
     $readme = (Get-Content -Raw (Join-Path $root 'packaging\README.txt')).Replace('@FORMA_VERSION@', $version)
     [IO.File]::WriteAllText((Join-Path $stage 'README.txt'), $readme, (New-Object System.Text.UTF8Encoding $false))
     Copy-Item (Join-Path $root 'deps.lock.json') $stage
+    Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
+
+    # The package's file list. The self-updater uses it to tell package files from files that the
+    # installer or the user added to the program folder (those are kept across updates).
+    $manifest = @(Get-ChildItem -Recurse -File $stage | ForEach-Object { $_.FullName.Substring($stage.Length + 1).Replace('\', '/') }) + 'forma-files.txt' | Sort-Object -Unique
+    [IO.File]::WriteAllText((Join-Path $stage 'forma-files.txt'), (($manifest -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
 
     # ------------------------------------------------------------ clean-environment launch check
     # Starts the staged copy with only System32 on PATH and no Qt variables, once per graphics
@@ -140,12 +151,37 @@ try {
         Write-Output "  $line"
         $launchLog += $line
     }
+    # update check from the clean environment: proves the TLS backend is deployed and the feed answers
+    $upd = $null
+    for ($i = 1; $i -le 3 -and -not $upd; $i++) {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = Join-Path $stage 'FORMA.exe'
+        $psi.Arguments = '--check-update'
+        $psi.WorkingDirectory = $env:TEMP
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        foreach ($v in @('QT_PLUGIN_PATH', 'QML_IMPORT_PATH', 'QML2_IMPORT_PATH', 'QT_QPA_PLATFORM_PLUGIN_PATH', 'CMAKE_PREFIX_PATH', 'FORMA_UPDATE_FEED')) { [void]$psi.EnvironmentVariables.Remove($v) }
+        $psi.EnvironmentVariables['PATH'] = $cleanPath
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $out = $proc.StandardOutput.ReadToEnd(); $null = $proc.StandardError.ReadToEnd()
+        $proc.WaitForExit(60000) | Out-Null
+        $json = $null
+        try { $json = $out | ConvertFrom-Json } catch { }
+        if ($json -and -not $json.releases) { $upd = [pscustomobject]@{ skipped = $true } }   # built with an empty FORMA_UPDATE_URL
+        elseif ($proc.ExitCode -eq 0 -and $json -and $json.state -ne 'error') { $upd = $json }
+        elseif ($i -lt 3) { Write-Output "  update check attempt $i failed: $($out.Trim())"; Start-Sleep -Seconds 5 }
+        else { throw "Update check from the clean environment failed: $($out.Trim())" }
+    }
+    $line = if ($upd.skipped) { 'update check: none (this build has no update source)' } else { "update check: $($upd.state), newest release $($upd.latest) (this is $($upd.current))" }
+    Write-Output "  $line"
+    $launchLog += $line
     $launchLog | Set-Content -Encoding utf8 (Join-Path $dist 'clean-launch-check.txt')
 
     # ------------------------------------------------------------ portable zip
     $zip = Join-Path $dist "$name-portable.zip"
     if (Test-Path $zip) { Remove-Item $zip }
-    Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
+    New-FormaZip $stage $zip "$name/"
     Write-Output "Portable archive: $zip"
 
     # ------------------------------------------------------------ installer (IExpress)
@@ -153,7 +189,7 @@ try {
         $work = Join-Path $root 'build\installer'
         if (Test-Path $work) { Remove-Item -Recurse -Force $work }
         New-Item -ItemType Directory -Force $work | Out-Null
-        Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $work 'payload.zip') -CompressionLevel Optimal
+        New-FormaZip $stage (Join-Path $work 'payload.zip')
         Copy-Item (Join-Path $root 'packaging\install.ps1') $work
         Copy-Item (Join-Path $root 'packaging\uninstall.ps1') $work
         Set-Content -Encoding ascii (Join-Path $work 'install.cmd') "@powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0install.ps1`" %*"
@@ -212,7 +248,7 @@ SourceFiles0=$work\
     }
 
     # ------------------------------------------------------------ checksums
-    $sums = Get-ChildItem $dist -File | Where-Object { $_.Extension -in '.zip', '.exe' } | ForEach-Object {
+    $sums = Get-ChildItem $dist -File -Filter "$name-*" | Where-Object { $_.Extension -in '.zip', '.exe' } | ForEach-Object {
         '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower(), $_.Name }
     # LF line endings, so that `sha256sum -c SHA256SUMS.txt` also works (Linux, WSL, Git Bash)
     [IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), [Text.Encoding]::ASCII)

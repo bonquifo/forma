@@ -44,6 +44,20 @@ ApplicationWindow {
         unsavedDlg.pendingAfterSave = fn
         unsavedDlg.open()
     }
+    // The title bar's update notice: download the new version (the dialog shows the progress), or
+    // restart into it when it is ready.
+    function startUpdate() {
+        if (Updater.state === "ready") { updateDlg.open(); installUpdate(); return }
+        if (Updater.state === "available" || (Updater.state === "error" && Updater.updateAvailable)) Updater.download()
+        updateDlg.open()
+    }
+    // Close FORMA (after Save / Don't save / Cancel if needed) and let the new version install itself;
+    // it reopens the saved document.
+    function installUpdate() {
+        guarded(function () {
+            if (Updater.installAndRestart(App.filePath)) { win.forceQuit = true; win.close() }
+        })
+    }
     function saveThen(fn) {
         if (App.filePath !== "") { if (App.save() && fn) fn() }
         else { saveAsDlg.after = fn; saveAsDlg.selectedFile = "file:///" + App.suggestedFileName("forma"); saveAsDlg.open() }
@@ -108,6 +122,7 @@ ApplicationWindow {
             case "guide": textDlg.load("qrc:/docs/USER_GUIDE.md", qsTr("User guide")); break
             case "notices": textDlg.load("qrc:/docs/THIRD_PARTY_NOTICES.md", qsTr("Third-party notices")); break
             case "about": aboutDlg.open(); break
+            case "update": updateDlg.open(); break
             case "crop": cropDlg.open(); break
             }
         }
@@ -117,6 +132,17 @@ ApplicationWindow {
         function onImageExported(path, ok, message) { toasts.show(message, ok ? "info" : "error") }
         function onDefaultLayoutRequested() { win.resetLayout() }
         function onTransformChanged() { if (App.transformMode !== "" && win.activeViewport) win.activeViewport.forceActiveFocus() }
+    }
+
+    Connections {
+        target: Updater
+        // Downloaded and verified: restart right away if the user is watching the update dialog
+        // (they clicked the notice); otherwise the title bar offers "Restart to update".
+        function onReadyToInstall() {
+            if (updateDlg.visible && App.statusState !== "Working") win.installUpdate()
+            else toasts.show(qsTr("FORMA %1 is ready to install: choose \u201CRestart to update\u201D in the title bar.").arg(Updater.latestVersion), "info")
+        }
+        function onNotify(message, kind) { toasts.show(message, kind) }
     }
 
     // ------------------------------------------------------------------ layout
@@ -234,6 +260,7 @@ ApplicationWindow {
     ShortcutsDialog { id: shortcutsDlg }
     TextViewerDialog { id: textDlg }
     AboutDialog { id: aboutDlg; backend: graphicsBackend }
+    UpdateDialog { id: updateDlg; onInstallRequested: win.installUpdate() }
     RecoveryDialog { id: recoveryDlg }
     PreferencesDialog { id: prefsDlg }
     UnsavedDialog {

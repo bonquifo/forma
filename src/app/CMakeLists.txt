@@ -6,10 +6,12 @@ add_library(forma_appcore STATIC
     AppInspector.cpp AppActions.cpp AppFiles.cpp AppGraphics.cpp
     SceneTreeModel.h SceneTreeModel.cpp
     SavedViewsModel.h SavedViewsModel.cpp
+    Updater.h Updater.cpp UpdateInstall.h UpdateInstall.cpp
 )
 target_include_directories(forma_appcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(forma_appcore PUBLIC forma_render forma_core
-    Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Concurrent Qt6::GuiPrivate)
+    Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Concurrent Qt6::Network Qt6::GuiPrivate)
+target_compile_definitions(forma_appcore PRIVATE FORMA_UPDATE_URL="${FORMA_UPDATE_URL}")
 if(WIN32)
     target_link_libraries(forma_appcore PUBLIC dwmapi psapi)
 endif()

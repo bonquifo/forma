@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(FORMA VERSION 1.0.1 DESCRIPTION "FORMA atomic-structure CAD" LANGUAGES CXX)
+project(FORMA VERSION 1.1.0 DESCRIPTION "FORMA atomic-structure CAD" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,7 +39,7 @@ set(QT_NO_PRIVATE_MODULE_WARNING ON)
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 NEW)
 endif()
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 ShaderTools Svg Test Concurrent)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 ShaderTools Svg Test Concurrent Network)
 find_package(Qt6 REQUIRED COMPONENTS CorePrivate GuiPrivate)
 # Qt declares its QVulkan* classes only where <vulkan/vulkan.h> is found at build time; without the
 # headers FORMA would lose Vulkan adapter selection and GPU measurement, so stop here instead.
@@ -49,6 +49,11 @@ if(QT_FEATURE_vulkan AND NOT TARGET WrapVulkanHeaders::WrapVulkanHeaders)
 endif()
 qt_standard_project_setup(REQUIRES 6.8)
 qt_policy(SET QTP0004 NEW)
+
+# Where FORMA looks for newer releases (Help > Check for updates, automatic check at start).
+# A fork sets its own releases page; an empty value builds FORMA without the update check.
+set(FORMA_UPDATE_URL "https://github.com/bonquifo/forma/releases" CACHE STRING
+    "GitHub releases page that FORMA checks for updates (empty: no update check)")
 
 find_package(gemmi CONFIG REQUIRED)
 
