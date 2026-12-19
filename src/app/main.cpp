@@ -317,8 +317,9 @@ int main(int argc, char* argv[]) {
     QCommandLineOption optExportSamples(QStringLiteral("export-samples"), QStringLiteral("--export samples per pixel (default 64 raster, 256 path traced)."), QStringLiteral("N"));
     QCommandLineOption optDialog(QStringLiteral("dialog"), QStringLiteral("Screenshot: open this dialog first (preferences, exportImage, about, shortcuts)."), QStringLiteral("name"));
     QCommandLineOption optCalibrate(QStringLiteral("calibrate"), QStringLiteral("Measure the GPU (reference frames per quality tier), print the result as JSON and exit."));
+    QCommandLineOption optSettleTimeout(QStringLiteral("settle-timeout"), QStringLiteral("Screenshot: capture after this many seconds even if the scene has not settled (default 60)."), QStringLiteral("seconds"), QStringLiteral("60"));
     cli.addOptions({optScreenshot, optScene, optSize, optScale, optBench, optAtoms, optFrames, optBackend, optNoRecovery, optLayout, optPathTrace, optSelect,
-                    optGpuInfo, optGpu, optQuality, optNavigate, optDialog, optCalibrate,
+                    optGpuInfo, optGpu, optQuality, optNavigate, optDialog, optCalibrate, optSettleTimeout,
                     optExport, optExportSize, optExportRenderer, optExportSamples});
     cli.addPositionalArgument(QStringLiteral("file"), QStringLiteral("Project (.forma) or structure file to open."));
     cli.process(app);
@@ -509,6 +510,9 @@ int main(int argc, char* argv[]) {
     // ---------------------------------------------------------------- screenshot mode
     if (screenshotMode) {
         const QString out = cli.value(optScreenshot);
+        bool limitOk = false;
+        const int limitS = cli.value(optSettleTimeout).toInt(&limitOk);
+        const qint64 settleLimitMs = 1000 * qint64(limitOk && limitS > 0 ? limitS : 60);
         auto* poll = new QTimer(&app);
         auto* elapsed = new QElapsedTimer;
         elapsed->start();
@@ -517,12 +521,12 @@ int main(int argc, char* argv[]) {
             bool ready = controller->settled();
             if (controller->pathTracing()) ready = ready && controller->pathTraceSamples() >= std::min(controller->pathTraceTarget(), 64);
             stableTicks = ready ? stableTicks + 1 : 0;
-            if ((stableTicks >= 4 && elapsed->elapsed() > 2500) || elapsed->elapsed() > 60000) {
+            if ((stableTicks >= 4 && elapsed->elapsed() > 2500) || elapsed->elapsed() > settleLimitMs) {
                 poll->stop();
                 QImage img = window->grabWindow();
                 QDir().mkpath(QFileInfo(out).absolutePath());
                 const bool ok = !img.isNull() && img.save(out);
-                // after 60 s the window is grabbed even if the scene never settled; say which it was
+                // after --settle-timeout the window is grabbed even if the scene never settled; say which it was
                 fprintf(stderr, "screenshot %s %dx%d (dpr %.2f, backend %s): %s, %s after %.1f s\n", qPrintable(out), img.width(),
                         img.height(), window->effectiveDevicePixelRatio(), qPrintable(backend), ok ? "ok" : "FAILED",
                         stableTicks >= 4 ? "settled" : "NOT settled", elapsed->elapsed() / 1000.0);

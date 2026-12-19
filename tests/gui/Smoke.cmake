@@ -3,8 +3,10 @@
 #   cmake -DEXE=<FORMA.exe> -DSCENE=<key> -DOUT=<png> -P Smoke.cmake
 file(REMOVE "${OUT}")
 string(TIMESTAMP t0 "%s")
-execute_process(COMMAND "${EXE}" --screenshot "${OUT}" --scene "${SCENE}" --size 1280x800 --no-recovery
-                RESULT_VARIABLE rc ERROR_VARIABLE err OUTPUT_VARIABLE out TIMEOUT 240)
+# Up to 180 s to settle: Windows' software rasterizer on a 2-core CI machine needs about a minute for
+# the orbital volume; a scene that never settles is still caught.
+execute_process(COMMAND "${EXE}" --screenshot "${OUT}" --scene "${SCENE}" --size 1280x800 --no-recovery --settle-timeout 180
+                RESULT_VARIABLE rc ERROR_VARIABLE err OUTPUT_VARIABLE out TIMEOUT 270)
 string(TIMESTAMP t1 "%s")
 math(EXPR secs "${t1} - ${t0}")
 message("${err}elapsed ${secs} s")
@@ -22,8 +24,7 @@ string(REGEX MATCH "qrc:/[^ ]+\\.qml:[0-9]+" qmlerr "${err}")
 if(qmlerr)
     message(FATAL_ERROR "QML warning/error reported: ${qmlerr}")
 endif()
-# The app grabs the window after 60 s even if the scene never settles; it reports which it was.
-# (No fixed time limit: Windows' software rasterizer on a small CI machine needs most of a minute.)
+# The app grabs the window at --settle-timeout even if the scene never settles; it reports which it was.
 if(NOT err MATCHES ": ok, settled after")
     message(FATAL_ERROR "scene did not settle (took ${secs} s)")
 endif()

@@ -82,7 +82,7 @@ powershell -File tools\package.ps1                        # portable zip + insta
 
 ### Automation flags (FORMA.exe)
 
-`--screenshot <png>` (render, save, exit), `--scene <sample>`, `--size WxH` (logical), `--scale <f>` (absolute UI scale, ignores the
+`--screenshot <png>` (render, save, exit; `--settle-timeout <s>` caps the wait for the scene to settle, default 60), `--scene <sample>`, `--size WxH` (logical), `--scale <f>` (absolute UI scale, ignores the
 monitor setting), `--layout single|split|triple|quad`, `--path-traced`, `--select <object name>`, `--backend vulkan|d3d12|opengl|warp|d3d11`,
 `--benchmark <json>`, `--atoms N`, `--frames N`, `--navigate` (benchmark as user navigation: draft quality, dynamic resolution),
 `--dialog preferences|exportImage|about|shortcuts` (screenshot with a dialog open), `--export <png>` with `--export-size

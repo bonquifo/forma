@@ -6,6 +6,7 @@
 // integrated graphics next to the default GPU, the same comparison runs on the integrated GPU
 // (different vendor, driver and shader compiler).
 #include <QDir>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QImage>
 #include <QJsonArray>
@@ -66,12 +67,30 @@ class TestBackends : public QObject {
         if (gpu >= 0) args << QStringLiteral("--gpu") << QString::number(gpu);
         QProcess p;
         p.start(QStringLiteral(FORMA_EXE), args);
-        if (!p.waitForFinished(240000)) {
-            p.kill();
-            s.error = QStringLiteral("FORMA did not finish");
-            return s;
+        // A requested API that this machine cannot provide is reported at startup, and FORMA then
+        // renders with another one: stop there instead of waiting for that image (slow on WARP).
+        QElapsedTimer clock;
+        clock.start();
+        QByteArray errBytes;
+        while (!p.waitForFinished(250)) {
+            errBytes += p.readAllStandardError();
+            const QRegularExpressionMatch fb = QRegularExpression(QStringLiteral("the ([\\w-]+) graphics API is not available"))
+                                                   .match(QString::fromLocal8Bit(errBytes));
+            if (fb.hasMatch()) {
+                p.kill();
+                p.waitForFinished();
+                s.backend = QStringLiteral("none (%1 unavailable)").arg(fb.captured(1));
+                return s;
+            }
+            if (clock.elapsed() > 240000) {
+                p.kill();
+                p.waitForFinished();
+                s.error = QStringLiteral("FORMA did not finish");
+                return s;
+            }
         }
-        const QString err = QString::fromLocal8Bit(p.readAllStandardError());
+        errBytes += p.readAllStandardError();
+        const QString err = QString::fromLocal8Bit(errBytes);
         if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
             s.error = QStringLiteral("FORMA exited with %1: %2").arg(p.exitCode()).arg(err);
             return s;
