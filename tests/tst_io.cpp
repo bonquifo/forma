@@ -174,6 +174,7 @@ private slots:
     void migrationFromV0() {
         auto d = makeSiliconStudy(1);
         QJsonObject j = documentToJson(*d);
+        QCOMPARE(j["application"].toString(), QStringLiteral("FORMA " FORMA_VERSION));  // the version that wrote the file
         // synthesize a v0 file: "objects" was called "items", "hkl" was "miller"
         QJsonObject old = j;
         old["schemaVersion"] = 0;

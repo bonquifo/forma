@@ -59,7 +59,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 
 #ifndef FORMA_VERSION
-#define FORMA_VERSION "1.0.0"
+#define FORMA_VERSION "1.0.1"
 #endif
 
 static QElapsedTimer g_startTimer;

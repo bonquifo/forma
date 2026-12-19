@@ -455,7 +455,7 @@ QJsonObject documentToJson(const Document& doc) {
     QJsonObject root;
     root["format"] = kProjectFormatId;
     root["schemaVersion"] = kProjectSchemaVersion;
-    root["application"] = QStringLiteral("FORMA 1.0.0");
+    root["application"] = QStringLiteral("FORMA " FORMA_VERSION);
     root["units"] = QJsonObject{{"length", "angstrom"}, {"angle", "degree"}, {"orbitalLength", "bohr"}};
     root["document"] = QJsonObject{{"title", doc.title}, {"uuid", doc.uuid}, {"sceneKind", doc.sceneKind},
                                    {"nextObjectId", QString::number(doc.nextObjectId)}, {"nextViewId", QString::number(doc.nextViewId)},

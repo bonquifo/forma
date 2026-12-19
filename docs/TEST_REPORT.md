@@ -5,6 +5,8 @@ Machine: Windows 11 Home 10.0.26300, AMD Ryzen 9 9950X, NVIDIA GeForce RTX 5090 
 Radeon iGPU, 3840 × 2160 display at 150 % scaling. NVIDIA driver 621.47. FORMA detects the RTX 5090 as the
 **Ultra** tier, and every measurement below uses that automatic choice unless it says otherwise.
 Release packages are built by GitHub Actions (MSVC 14.52, CUDA 13.5.1); see Continuous integration.
+Version 1.0.1 changes only packaging and the version recorded in project files, so the measurements
+below, made with 1.0.0, apply to it unchanged.
 
 Reproduce everything below with:
 
