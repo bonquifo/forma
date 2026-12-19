@@ -214,7 +214,8 @@ SourceFiles0=$work\
     # ------------------------------------------------------------ checksums
     $sums = Get-ChildItem $dist -File | Where-Object { $_.Extension -in '.zip', '.exe' } | ForEach-Object {
         '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower(), $_.Name }
-    $sums | Set-Content -Encoding ascii (Join-Path $dist 'SHA256SUMS.txt')
+    # LF line endings, so that `sha256sum -c SHA256SUMS.txt` also works (Linux, WSL, Git Bash)
+    [IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), [Text.Encoding]::ASCII)
     $sums
 } finally {
     Pop-Location

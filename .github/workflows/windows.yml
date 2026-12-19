@@ -218,6 +218,7 @@ jobs:
           tracer; other GPUs and integrated graphics are measured on first start. The executables are not
           code-signed, so Windows SmartScreen may ask for confirmation. Compare downloads with `SHA256SUMS.txt`.
           EOF
+          sed -i "s/<version>/${TAG#v}/g" notes.md
           gh release create "$TAG" dist/*.zip dist/*-setup.exe dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "FORMA ${TAG#v}" \
             --notes-file notes.md --generate-notes

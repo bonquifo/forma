@@ -66,7 +66,8 @@ try {
         Set-ItemProperty $key -Name NoRepair -Value 1 -Type DWord
         Set-ItemProperty $key -Name EstimatedSize -Value $sizeKB -Type DWord
     }
-    Show-Message "FORMA $version is installed in`n$InstallDir`n`nStart it from the Start menu."
+    $how = if ($NoIntegration) { 'Start FORMA.exe in that folder.' } else { 'Start it from the Start menu.' }
+    Show-Message "FORMA $version is installed in`n$InstallDir`n`n$how"
     exit 0
 } catch {
     Show-Message ("FORMA could not be installed.`n`n" + $_.Exception.Message) 'Error'
