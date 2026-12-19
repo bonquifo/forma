@@ -41,6 +41,12 @@ if(POLICY CMP0167)
 endif()
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 ShaderTools Svg Test Concurrent)
 find_package(Qt6 REQUIRED COMPONENTS CorePrivate GuiPrivate)
+# Qt declares its QVulkan* classes only where <vulkan/vulkan.h> is found at build time; without the
+# headers FORMA would lose Vulkan adapter selection and GPU measurement, so stop here instead.
+if(QT_FEATURE_vulkan AND NOT TARGET WrapVulkanHeaders::WrapVulkanHeaders)
+    message(FATAL_ERROR "Vulkan headers not found: install the Vulkan SDK, or run "
+        "tools/bootstrap_vulkan_headers.ps1 and configure from a shell set up by tools/env.ps1")
+endif()
 qt_standard_project_setup(REQUIRES 6.8)
 qt_policy(SET QTP0004 NEW)
 

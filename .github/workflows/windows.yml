@@ -126,6 +126,23 @@ jobs:
           path: .deps/cuda
           key: ${{ steps.cuda.outputs.cache-primary-key }}
 
+      # ---------------------------------------------------------------- Vulkan headers (the runner has no Vulkan SDK)
+      - name: Restore Vulkan headers
+        id: vulkan
+        uses: actions/cache/restore@v6
+        with:
+          path: .deps/vulkan-headers
+          key: vulkan-headers-${{ hashFiles('tools/bootstrap_vulkan_headers.ps1') }}
+      - name: Download Vulkan headers
+        if: steps.vulkan.outputs.cache-hit != 'true'
+        run: ./tools/bootstrap_vulkan_headers.ps1
+      - name: Save Vulkan headers
+        if: steps.vulkan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .deps/vulkan-headers
+          key: ${{ steps.vulkan.outputs.cache-primary-key }}
+
       # ---------------------------------------------------------------- FORMA
       - name: Configure and build
         env:

@@ -24,5 +24,8 @@ $env:CMAKE_PREFIX_PATH = @(
     (Join-Path $env:FORMA_DEPS 'rdkit'),
     (Join-Path $env:FORMA_DEPS 'gemmi')
 ) -join ';'
+# Vulkan headers for machines without the Vulkan SDK (tools\bootstrap_vulkan_headers.ps1)
+$vkHeaders = Join-Path $env:FORMA_DEPS 'vulkan-headers'
+if (Test-Path (Join-Path $vkHeaders 'include\vulkan\vulkan.h')) { $env:CMAKE_PREFIX_PATH += ";$vkHeaders" }
 $qtbin = Join-Path $env:FORMA_DEPS 'qt\bin'
 if ($env:PATH -notlike "*$qtbin*") { $env:PATH = "$qtbin;$env:PATH" }

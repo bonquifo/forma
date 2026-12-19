@@ -26,6 +26,7 @@ python tools\bootstrap_qt.py                       # Qt 6.12.1 binaries into .de
 powershell -File tools\bootstrap_deps.ps1          # zlib, Boost, Gemmi, RDKit from source into .deps\
 powershell -File tools\bootstrap_cuda.ps1          # optional: CUDA 13.5 compiler for the GPU path tracer
 $env:CUDA_PATH = "$PWD\.deps\cuda"                 # or an installed CUDA 13.x toolkit
+powershell -File tools\bootstrap_vulkan_headers.ps1 # only without the Vulkan SDK: headers Qt's Vulkan classes need
 powershell -File tools\build.ps1                   # build\release\FORMA.exe
 powershell -File tools\test.ps1 -Gui               # unit, integration and GUI tests
 powershell -File tools\package.ps1                 # dist\: portable folder, ZIP and installer

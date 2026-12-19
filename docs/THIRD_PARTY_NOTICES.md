@@ -18,7 +18,8 @@ online service.
 | Boost (subset) | 1.90.0 | BSL-1.0 | Headers and static libraries needed by RDKit |
 | zlib | 1.3.1 | Zlib | Compression library linked by Gemmi (Qt's own zlib handles the .forma archive) |
 | NVIDIA CUDA Runtime (cudart_static) | 13.5.76 | NVIDIA CUDA Toolkit EULA | Linked statically into `FORMA.exe`: runs the GPU path tracer on NVIDIA GPUs |
-| Microsoft Visual C++ runtime | 14.50 | Microsoft redistributable terms | C/C++ runtime DLLs placed next to the executable |
+| Khronos Vulkan headers | 1.4.350 | Apache-2.0 or MIT | Build time only: declarations used by Qt's Vulkan classes; FORMA uses the Vulkan loader installed with the GPU driver |
+| Microsoft Visual C++ runtime | 14.5x (from the Visual Studio used for the build) | Microsoft redistributable terms | C/C++ runtime DLLs placed next to the executable |
 
 ## Qt and the LGPL
 
