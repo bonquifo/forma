@@ -115,7 +115,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .deps/cuda
-          key: cuda-13.1.1-${{ hashFiles('tools/bootstrap_cuda.ps1') }}
+          key: cuda-13.5.1-${{ hashFiles('tools/bootstrap_cuda.ps1') }}
       - name: Download CUDA (nvcc, runtime, headers)
         if: steps.cuda.outputs.cache-hit != 'true'
         run: ./tools/bootstrap_cuda.ps1

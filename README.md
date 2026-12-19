@@ -24,7 +24,7 @@ checksum-verified (`deps.lock.json`).
 python -m pip install py7zr==1.1.4
 python tools\bootstrap_qt.py                       # Qt 6.12.1 binaries into .deps\qt
 powershell -File tools\bootstrap_deps.ps1          # zlib, Boost, Gemmi, RDKit from source into .deps\
-powershell -File tools\bootstrap_cuda.ps1          # optional: CUDA 13.1 compiler for the GPU path tracer
+powershell -File tools\bootstrap_cuda.ps1          # optional: CUDA 13.5 compiler for the GPU path tracer
 $env:CUDA_PATH = "$PWD\.deps\cuda"                 # or an installed CUDA 13.x toolkit
 powershell -File tools\build.ps1                   # build\release\FORMA.exe
 powershell -File tools\test.ps1 -Gui               # unit, integration and GUI tests

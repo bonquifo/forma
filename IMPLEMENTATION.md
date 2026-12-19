@@ -13,7 +13,7 @@ Authoritative brief: `FORMA-Opus.md` (with `START-HERE.md`), kept outside this r
 | Compiler | Visual Studio 2026 Community (MSVC 14.50.35717), VS 2022 (14.44) |
 | Build | CMake 4.4.2, Ninja (bundled with VS 2026) |
 | Vulkan | Vulkan SDK 1.4.350.0 (glslc, validation layers) |
-| CUDA | CUDA Toolkit 13.1 (nvcc; build time only, optional), NVIDIA driver 621.47 (CUDA 13.5 driver API) |
+| CUDA | CUDA 13.5.1 compiler subset from NVIDIA redistributables (`tools\bootstrap_cuda.ps1`; build time only, optional); CUDA Toolkit 13.1 also installed. NVIDIA driver 621.47 (CUDA 13.5 driver API) |
 | Python | 3.11.9 (dev-time tooling only, private venv `.deps/venv`) |
 
 ## Stack decisions
