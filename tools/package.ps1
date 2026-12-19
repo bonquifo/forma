@@ -100,13 +100,14 @@ try {
     ) | Where-Object { $CheckBackends -contains $_.n }
     if (-not $checks) { throw "no launch checks selected (-CheckBackends $($CheckBackends -join ','))" }
     Add-Type -AssemblyName System.Drawing
-    function Get-ViewportLuma([string]$png) {   # mean luminance of the central viewport area (0-255)
+    function Get-ViewportLuma([string]$png) {   # mean and spread of the central viewport area's luminance (0-255)
         $bmp = [System.Drawing.Bitmap]::FromFile($png)
         try {
-            $sum = 0.0; $n = 0
+            $sum = 0.0; $sq = 0.0; $n = 0
             for ($x = 300; $x -lt 900; $x += 12) { for ($y = 150; $y -lt 680; $y += 12) {
-                $p = $bmp.GetPixel($x, $y); $sum += 0.299 * $p.R + 0.587 * $p.G + 0.114 * $p.B; $n++ } }
-            return [math]::Round($sum / $n, 1)
+                $p = $bmp.GetPixel($x, $y); $l = 0.299 * $p.R + 0.587 * $p.G + 0.114 * $p.B; $sum += $l; $sq += $l * $l; $n++ } }
+            $mean = $sum / $n
+            return @([math]::Round($mean, 1), [math]::Round([math]::Sqrt([math]::Max(0, $sq / $n - $mean * $mean)), 1))
         } finally { $bmp.Dispose() }
     }
     $launchLog = @()
@@ -128,11 +129,14 @@ try {
         $proc.WaitForExit(240000) | Out-Null
         if ($proc.ExitCode -ne 0 -or -not (Test-Path $shot)) { throw "Clean launch check '$($c.n)' failed (exit $($proc.ExitCode)): $err" }
         if ($err -match 'qrc:/\S+\.qml:\d+|module ".*" is not installed') { throw "Clean launch '$($c.n)' reported QML problems: $err" }
-        $luma = Get-ViewportLuma $shot
+        if ($err -notmatch ': ok, settled after') { throw "Clean launch '$($c.n)': the scene did not settle: $err" }
+        $luma, $spread = Get-ViewportLuma $shot
         if ($null -eq $refLuma) { $refLuma = $luma }
-        $verdict = if ($luma -lt 15) { 'BLANK VIEWPORT' } elseif ($luma -lt 0.85 * $refLuma) { 'WARNING: darker than the default backend' } else { 'image ok' }
-        if ($luma -lt 15) { throw "Clean launch '$($c.n)' rendered a blank viewport" }
-        $line = "$($c.n): " + ((($err -split "`n") | Where-Object { $_ -match '^screenshot' }) -join '').Trim() + " | viewport luma $luma ($verdict)"
+        # a rendered scene has dark background and bright atoms; an empty viewport is one flat colour
+        $blank = $luma -lt 15 -or $spread -lt 4
+        $verdict = if ($blank) { 'BLANK VIEWPORT' } elseif ($luma -lt 0.85 * $refLuma) { 'WARNING: darker than the default backend' } else { 'image ok' }
+        if ($blank) { throw "Clean launch '$($c.n)' rendered a blank viewport (luma $luma, spread $spread)" }
+        $line = "$($c.n): " + ((($err -split "`n") | Where-Object { $_ -match '^screenshot' }) -join '').Trim() + " | viewport luma $luma, spread $spread ($verdict)"
         Write-Output "  $line"
         $launchLog += $line
     }

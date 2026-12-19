@@ -136,3 +136,10 @@ Intel integrated and AMD discrete GPUs when available.
   their samples over frames (the iGPU was reset by 4K exports, which then crashed), cached GPU resources are released with
   deleteLater, readback failures are reported, and measured GPUs limit raster export size by time. `tst_backends` compares
   the iGPU on three APIs and a 4K iGPU export with the default GPU.
+* 2026-12-19 — GitHub repository (private) with Windows CI and releases: `.github/workflows/windows.yml` builds, tests and
+  packages every push on a GPU-less `windows-2025` runner and publishes tagged versions as releases; the version comes from
+  `CMakeLists.txt` only (executable version resource, packages, installer). CI builds use the CUDA 13.5.1 compiler subset
+  from NVIDIA's redistributables (13.1 does not support MSVC 14.52, and its front end crashed) and the Khronos Vulkan headers. Fixed on the way:
+  the Basic Render Driver is software, a requested graphics API that is unavailable falls back instead of hanging or
+  rendering nothing, `--backend warp` really renders on WARP (it had rendered on the chosen GPU), and screenshot mode
+  reports whether the scene settled.

@@ -4,6 +4,7 @@ Date: 2026-12-18. Build: Release, MSVC 14.50, Qt 6.12.1, RDKit 2026.09.3, Gemmi 
 Machine: Windows 11 Home 10.0.26300, AMD Ryzen 9 9950X, NVIDIA GeForce RTX 5090 plus an AMD
 Radeon iGPU, 3840 × 2160 display at 150 % scaling. NVIDIA driver 621.47. FORMA detects the RTX 5090 as the
 **Ultra** tier, and every measurement below uses that automatic choice unless it says otherwise.
+Release packages are built by GitHub Actions (MSVC 14.52, CUDA 13.5.1); see Continuous integration.
 
 Reproduce everything below with:
 
@@ -27,7 +28,8 @@ powershell -File tools\package.ps1               # packages and clean-environmen
 | Screenshots | 15 live captures, including 1586 × 992 at 100 %, 3840 × 2160, 1280 × 800 and 150 %; 6 side-by-side comparisons with the references |
 | Packaging | Portable ZIP and per-user installer built. The staged app starts and renders with only System32 on PATH, on Vulkan, Direct3D 12, Direct3D 11, OpenGL and WARP |
 | Rendering consistency | All five graphics backends render the same image (see Rendering consistency across backends) |
-| Open defects | None known. Two backend-specific lighting defects were found and fixed (same section) |
+| Continuous integration | Every push to `master` is built, tested and packaged on a GitHub-hosted Windows Server 2025 runner without a GPU; all suites pass there (hardware-specific cases skip). The package built there runs on the RTX 5090 with the CUDA path tracer |
+| Open defects | None known. Two backend-specific lighting defects were found and fixed (same section); the first CI runs found four more, all fixed (see Continuous integration) |
 
 ## Automated tests
 
@@ -41,9 +43,9 @@ Reports are written to `build/release/test-reports/` as text and JUnit XML. Coun
 | `tst_io` | 10 | XYZ, SDF (charge, isotope, bonds), PDB crambin, CIF round trips; malformed inputs fail cleanly; project round trip for every sample; atomic save; archive safety (traversal, symlinks, zip bomb); schema 0 → 1 migration; GLB export |
 | `tst_jobs` | 3 | Background jobs complete, cancel, and report failure |
 | `tst_app` | 22 | Drives the real `AppController`: launch-scene status and plane facts; plane edits (one undo step each); slider previews are not history; (000) rejected; supercell pending apply; torsion apply/revert/one undo step; Apply/Revert/Stay guard; atom delete → vacancy → undo; element substitution; distance measurement; orbital state change and invalid isovalue; drill-down and back with selection kept; .forma save/reload; CIF/XYZ/PDB/SDF/GLB/Cube export; image sizes beyond the hardware limit are refused (raster and path traced); SMILES job; relax job is one undo step; layouts and the action registry; every sample saves and reloads identically; the Graphics processor setting; measuring the integrated GPU (measured tier applied, cached per backend, raster exports limited by time) |
-| `tst_gpu` | 19 (43 cases) | NVIDIA tier classification for 19 GPUs and synthetic cases (RTX 50/40/30/20 series, GTX 1080 Ti, laptop derating, memory floors, pre-Turing cap, no NVML); other vendors and software rasterizers; tier names; render profiles never get cheaper at a higher tier, and High equals the built-in defaults; export and capture memory limits; adapter matching by PCI id and by OpenGL renderer string; detection on this machine; integrated GPUs (memory budget from shared memory), the Windows per-app GPU preference, adapter choice (command line, setting, Windows, automatic); calibration budgets, tier decision, cache round trip and tampering, the export time limit, and a measurement of each GPU in this machine; CUDA device probe; CUDA versus CPU path tracer on three scenes, with and without the denoiser (mean luminance within 0.5 %). CUDA cases are skipped on machines without an NVIDIA GPU |
-| `tst_backends` | 15 | Renders the silicon and orbital scenes with the real `FORMA.exe` on Direct3D 11, Vulkan, OpenGL and WARP, and on the integrated GPU (if there is one) with Vulkan, Direct3D 12 and Direct3D 11, and compares each image with Direct3D 12 on the default GPU: fewer than 0.75 % of viewport pixels may differ by more than 16 grey levels, and mean luminance must agree within 5 %. Every run uses `--quality high`, so all adapters render with the same profile. A 4K export with 16 samples on the integrated GPU is compared with the default GPU's at Minimal. A backend that is not available is skipped. About 75 s |
-| `smoke_silicon`, `smoke_conformer`, `smoke_orbital` | 3 | Start `FORMA.exe` in screenshot mode for each launch scene and require a clean exit, a plausible PNG, no QML warnings, and a settled scene in under 45 s (each takes about 4 s) |
+| `tst_gpu` | 19 (43 cases) | NVIDIA tier classification for 19 GPUs and synthetic cases (RTX 50/40/30/20 series, GTX 1080 Ti, laptop derating, memory floors, pre-Turing cap, no NVML); other vendors and software rasterizers; tier names; render profiles never get cheaper at a higher tier, and High equals the built-in defaults; export and capture memory limits; adapter matching by PCI id and by OpenGL renderer string; detection on this machine; integrated GPUs (memory budget from shared memory), the Windows per-app GPU preference, adapter choice (command line, setting, Windows, automatic); calibration budgets, tier decision, cache round trip and tampering, the export time limit, and a measurement of each GPU in this machine; Windows' Basic Render Driver is classified as software; CUDA device probe; CUDA versus CPU path tracer on three scenes, with and without the denoiser (mean luminance within 0.5 %). CUDA cases are skipped on machines without an NVIDIA GPU |
+| `tst_backends` | 15 | Renders the silicon and orbital scenes with the real `FORMA.exe` on Direct3D 11, Vulkan, OpenGL and WARP, and on the integrated GPU (if there is one) with Vulkan, Direct3D 12 and Direct3D 11, and compares each image with Direct3D 12 on the default GPU: fewer than 0.75 % of viewport pixels may differ by more than 16 grey levels, and mean luminance must agree within 5 %. Every run uses `--quality high`, so all adapters render with the same profile. A 4K export with 16 samples on the integrated GPU is compared with the default GPU's at Minimal. A backend that is not available is skipped (FORMA falls back to another one and the test sees the substitute). The WARP renders must come from the Basic Render Driver, not the GPU. About 100 s |
+| `smoke_silicon`, `smoke_conformer`, `smoke_orbital` | 3 | Start `FORMA.exe` in screenshot mode for each launch scene and require a clean exit, a plausible PNG, no QML warnings, and a scene that settled (FORMA reports whether it settled or was captured at its 60 s limit). Each takes about 4 s here, and 8–52 s on the CI runner's software rasterizer |
 
 ## Scientific validation
 
@@ -330,6 +332,14 @@ D3D12, and differ from each other by at most 0.35 grey levels:
 `tst_backends` fails on the code from before the fixes: D3D11 differs in 24.6 % of viewport
 pixels, and OpenGL in 3.0 % (that is, against a reference that was itself missing shadows).
 
+**Correction (2026-12-19).** From the introduction of explicit adapter selection (NVIDIA GPU
+detection, 2026-12-18) until 2026-12-19, `--backend warp` rendered on the GPU FORMA had chosen:
+FORMA set `QT_D3D_ADAPTER_INDEX` for that GPU, and Qt ignores its prefer-software flag when an
+adapter index is set. WARP results recorded in that period may therefore show the RTX 5090. This
+was fixed, and `tst_backends` now fails if a WARP render does not come from the Basic Render Driver.
+Measured since the fix, WARP renders the silicon and orbital scenes identically to Direct3D 12 on
+the RTX 5090 at the same profile (0.00 % of viewport pixels differ).
+
 ## Packaging and clean-environment launch
 
 `tools/package.ps1` produced (SHA-256 in `dist/SHA256SUMS.txt`):
@@ -353,10 +363,14 @@ variables set, and a forced graphics backend. Viewport luminance was measured fr
 | Direct3D 12 | Starts and renders | 90.9 |
 | Direct3D 11 | Starts and renders | 90.8 |
 | OpenGL 3.3 | Starts and renders | 90.1 |
-| Direct3D 12 on WARP (software) | Starts and renders | 90.9 |
+| Direct3D 12 on WARP (software) | Starts and renders | 88.6 |
 
-Before the fixes above, these values were 93.6 / 93.7 / 61.5 / 90.2 / 94.0. Vulkan, D3D12 and WARP
-were brighter then because most of their shadows were missing.
+Measured 2026-12-19. WARP is reported as a software device, so it renders at the Minimal profile
+(no MSAA, lighter ambient occlusion), which makes the viewport slightly darker; the earlier value
+of 90.9 was most likely measured on the GPU (see the correction above). Before the lighting fixes,
+the values were 93.6 / 93.7 / 61.5 / 90.2 / 94.0. Vulkan, D3D12 and WARP were brighter then
+because most of their shadows were missing. The launch check now also fails if a backend's
+viewport is one flat colour, or if the scene did not settle.
 
 Installer: the setup EXE was extracted (`/C /T:`), and `install.ps1` installed the payload into a
 scratch folder (the package plus `uninstall.ps1`). The installed `FORMA.exe` started and rendered from a clean
@@ -365,19 +379,54 @@ association and the Settings ▸ Apps entry were **not** exercised, to avoid cha
 machine's user profile. Those steps are plain registry and shortcut writes in
 `packaging/install.ps1`.
 
+## Continuous integration
+
+`.github/workflows/windows.yml` runs on every push to `master` and every pull request, on a
+GitHub-hosted `windows-2025` runner (Windows Server 2025, Visual Studio 2026 with MSVC 14.52,
+CMake 4.5). It builds FORMA with the CUDA path tracer, runs all CTest suites, packages the
+portable ZIP and installer with the clean-environment launch check, and uploads them. A tag
+`vX.Y.Z` that matches the project version also publishes them as a GitHub release.
+
+The runner has no GPU: Windows renders through the Microsoft Basic Render Driver (WARP). There,
+in run 50474196633, all 11 CTest tests passed. These cases skip because the hardware is
+missing: Vulkan and OpenGL parity (no Vulkan driver, and OpenGL 3.0 only), the integrated-GPU
+comparisons and measurement, and the CUDA cases. The launch check passed on the automatic choice,
+Direct3D 11, Direct3D 12 and WARP (settled after 8–16 s; viewport luminance 88.6–88.8).
+
+The portable ZIP built in that run was unpacked here and started with PATH reduced to System32.
+It reports version 1.0.0, CUDA compiled in and available (runtime 13.5), renders with Vulkan on
+the RTX 5090, and made a path-traced 1920 × 1080 export with 128 samples per pixel on CUDA in 1.4 s.
+
+Timing: the first run downloaded Qt and built zlib, Boost, Gemmi and RDKit in about 45 minutes.
+These are cached, and later runs take about 21 minutes (build 7 minutes, GUI tests on WARP 12 minutes).
+
+The first runs found and fixed:
+
+1. CUDA 13.1 does not support MSVC 14.52 (`cudafe++` crashed while CMake identified the CUDA
+   compiler); the build now uses CUDA 13.5.1, which supports MSVC 19.20–19.59.
+2. Qt declares its Vulkan classes only where the Vulkan headers are present at build time;
+   machines without the Vulkan SDK now get the Khronos headers (`tools/bootstrap_vulkan_headers.ps1`).
+3. Windows' Basic Render Driver, used when no GPU driver is installed, was classified as an
+   integrated GPU and measured for 34 s; it is now recognized as software.
+4. An explicitly requested graphics API that the machine could not provide left FORMA without a
+   renderer (Vulkan) or with an empty viewport (OpenGL 3.0); FORMA now falls back. While checking
+   this, `--backend warp` turned out to render on the GPU (see the correction above).
+
 ## Open issues
 
 1. **Qt's bundled Mesa llvmpipe (`opengl32sw.dll`, Mesa 11.2.2)** only provides OpenGL 3.0, which
    can't run FORMA's instanced pipelines. FORMA's software fallback is therefore D3D12 on WARP, and
-   the Mesa DLL is not shipped.
-2. Integrated graphics was measured on one entry-level AMD GPU (2 compute units). It runs the
+   the Mesa DLL is not shipped. A request for OpenGL on such a machine falls back to another API.
+2. **CI covers the software path only.** Vulkan, OpenGL, CUDA and integrated-GPU rendering are
+   tested on this machine, not on the GPU-less CI runner. Release binaries are not code-signed.
+3. Integrated graphics was measured on one entry-level AMD GPU (2 compute units). It runs the
    sample scenes at Minimal (5–31 ms per 1080p frame at rest). The 30 fps / 100k-atom target has
    not been met or measured on integrated graphics. Intel integrated GPUs, AMD and Intel discrete
    GPUs and faster integrated GPUs were not available. Their tiers are measured on first start,
    not assumed, but those measurements have not been seen.
-3. Quality tiers for NVIDIA GPUs other than the RTX 5090 come from published specifications and are
+4. Quality tiers for NVIDIA GPUs other than the RTX 5090 come from published specifications and are
    unit-tested, but they have not been checked on those cards. Path tracing on AMD and Intel GPUs
    runs on the CPU.
-4. A raster export renders each sample in a single GPU submission. On GPUs slower than the one
+5. A raster export renders each sample in a single GPU submission. On GPUs slower than the one
    measured, the speed-based export limit is an estimate from the measured tier, not a guarantee
    against a GPU reset.
