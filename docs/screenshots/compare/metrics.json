@@ -1,0 +1,116 @@
+{
+  "01-silicon.png": {
+    "capture": "01-silicon_1586x992_100pct.png",
+    "reference": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 51.63,
+      "topBarShellFraction": 0.908
+    },
+    "forma": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 53.72,
+      "topBarShellFraction": 0.916
+    }
+  },
+  "02-conformer.png": {
+    "capture": "02-conformer_1586x992_100pct.png",
+    "reference": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 121.25,
+      "topBarShellFraction": 0.828
+    },
+    "forma": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 131.64,
+      "topBarShellFraction": 0.913
+    }
+  },
+  "03-orbital.png": {
+    "capture": "03-orbital_1586x992_100pct.png",
+    "reference": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 41.01,
+      "topBarShellFraction": 0.91
+    },
+    "forma": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 52.77,
+      "topBarShellFraction": 0.916
+    }
+  },
+  "04-salt.png": {
+    "capture": "04-salt_1586x992_100pct.png",
+    "reference": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 46.7,
+      "topBarShellFraction": 0.743
+    },
+    "forma": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 62.36,
+      "topBarShellFraction": 0.914
+    }
+  },
+  "05-ethanol.png": {
+    "capture": "05-ethanol_1586x992_100pct.png",
+    "reference": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 35.76,
+      "topBarShellFraction": 0.769
+    },
+    "forma": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 131.15,
+      "topBarShellFraction": 0.921
+    }
+  },
+  "06-hydrogen.png": {
+    "capture": "06-hydrogen-3pz_1586x992_100pct.png",
+    "reference": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 31.44,
+      "topBarShellFraction": 0.775
+    },
+    "forma": {
+      "size": [
+        1586,
+        992
+      ],
+      "meanLuminance": 49.3,
+      "topBarShellFraction": 0.914
+    }
+  }
+}

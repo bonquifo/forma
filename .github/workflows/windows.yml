@@ -1,0 +1,206 @@
+# Windows x64 build, test and packaging. Every push to master and every pull request builds
+# FORMA, runs the test suite and uploads the portable ZIP and installer as a workflow artifact.
+# Pushing a tag vX.Y.Z (matching project(FORMA VERSION X.Y.Z) in CMakeLists.txt) also publishes
+# them as a GitHub release.
+#
+# Dependencies are built exactly as on a development machine (tools/bootstrap_*.ps1, pinned and
+# checksum-verified) and cached: the first run compiles RDKit and takes much longer than later runs.
+name: Windows
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test and package (x64)
+    runs-on: windows-2025
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the project version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $m = Select-String -Path CMakeLists.txt -Pattern 'project\(FORMA VERSION ([0-9]+\.[0-9]+\.[0-9]+)' | Select-Object -First 1
+          $version = $m.Matches[0].Groups[1].Value
+          if ("v$version" -ne '${{ github.ref_name }}') {
+            throw "Tag ${{ github.ref_name }} does not match project(FORMA VERSION $version) in CMakeLists.txt"
+          }
+
+      - name: Toolchain
+        id: toolchain
+        run: |
+          . ./tools/env.ps1
+          "MSVC $env:VCToolsVersion"
+          cmake --version | Select-Object -First 1
+          # static dependency libraries are reused while the MSVC toolset family stays the same
+          "msvc=$($env:VCToolsVersion.Substring(0, 4))" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # ---------------------------------------------------------------- Qt (binary, ~2.5 GB)
+      - name: Restore Qt
+        id: qt
+        uses: actions/cache/restore@v6
+        with:
+          path: .deps/qt
+          key: qt-6.12.1-${{ hashFiles('tools/bootstrap_qt.py') }}
+      - name: Download Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install --disable-pip-version-check py7zr==1.1.4
+          python tools/bootstrap_qt.py
+          if ($LASTEXITCODE) { throw 'Qt download failed' }
+      - name: Save Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .deps/qt
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+
+      # ---------------------------------------------------------------- zlib, Boost, Gemmi, RDKit (built from source)
+      - name: Restore native dependencies
+        id: deps
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .deps/zlib
+            .deps/boost
+            .deps/gemmi
+            .deps/rdkit
+            .deps/src/rdkit-Release_2026_09_3/license.txt
+            .deps/src/rdkit-Release_2026_09_3/External/RingFamilies/RingDecomposerLib/LICENSE
+            .deps/src/gemmi-0.7.5/LICENSE.txt
+            .deps/src/boost-1.90.0/LICENSE_1_0.txt
+            .deps/src/zlib-1.3.1/LICENSE
+          key: deps-msvc${{ steps.toolchain.outputs.msvc }}-${{ hashFiles('tools/bootstrap_deps.ps1', 'deps.lock.json') }}
+      - name: Build native dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: ./tools/bootstrap_deps.ps1
+      - name: Save native dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            .deps/zlib
+            .deps/boost
+            .deps/gemmi
+            .deps/rdkit
+            .deps/src/rdkit-Release_2026_09_3/license.txt
+            .deps/src/rdkit-Release_2026_09_3/External/RingFamilies/RingDecomposerLib/LICENSE
+            .deps/src/gemmi-0.7.5/LICENSE.txt
+            .deps/src/boost-1.90.0/LICENSE_1_0.txt
+            .deps/src/zlib-1.3.1/LICENSE
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+
+      # ---------------------------------------------------------------- CUDA compiler (build time only)
+      - name: Restore CUDA
+        id: cuda
+        uses: actions/cache/restore@v6
+        with:
+          path: .deps/cuda
+          key: cuda-13.1.1-${{ hashFiles('tools/bootstrap_cuda.ps1') }}
+      - name: Download CUDA (nvcc, runtime, headers)
+        if: steps.cuda.outputs.cache-hit != 'true'
+        run: ./tools/bootstrap_cuda.ps1
+      - name: Save CUDA
+        if: steps.cuda.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .deps/cuda
+          key: ${{ steps.cuda.outputs.cache-primary-key }}
+
+      # ---------------------------------------------------------------- FORMA
+      - name: Configure and build
+        env:
+          CUDA_PATH: ${{ github.workspace }}\.deps\cuda
+        run: |
+          . ./tools/env.ps1
+          cmake --preset release -DFORMA_WITH_CUDA=ON
+          if ($LASTEXITCODE) { throw 'CMake configure failed' }
+          cmake --build --preset release
+          if ($LASTEXITCODE) { throw 'Build failed' }
+
+      - name: Unit and integration tests
+        run: |
+          . ./tools/env.ps1
+          ctest --preset release --label-exclude gui --timeout 900
+          if ($LASTEXITCODE) { throw 'Tests failed' }
+
+      # The runner has no GPU: these run on WARP, Windows' software rasterizer, one at a time.
+      - name: GUI tests (software rendering)
+        run: |
+          . ./tools/env.ps1
+          ctest --preset release --label-regex gui --parallel 1 --timeout 900
+          if ($LASTEXITCODE) { throw 'GUI tests failed' }
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: build/release/test-reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Package (portable ZIP and installer)
+        run: ./tools/package.ps1 -CheckBackends default,d3d11,d3d12,warp
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: FORMA-windows-x64
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+            dist/SHA256SUMS.txt
+            dist/clean-launch-check.txt
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: FORMA-windows-x64
+          path: dist
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Downloads (Windows 10/11, 64-bit)
+
+          * `FORMA-<version>-win64-setup.exe`: installs for the current user (no administrator rights needed).
+          * `FORMA-<version>-win64-portable.zip`: unzip anywhere and run `FORMA.exe`.
+
+          No CUDA toolkit or other runtime is needed. NVIDIA GPUs with a current driver use the CUDA path
+          tracer; other GPUs and integrated graphics are measured on first start. The executables are not
+          code-signed, so Windows SmartScreen may ask for confirmation. Compare downloads with `SHA256SUMS.txt`.
+          EOF
+          gh release create "$TAG" dist/*.zip dist/*-setup.exe dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "FORMA ${TAG#v}" \
+            --notes-file notes.md --generate-notes

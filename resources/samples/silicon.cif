@@ -1,0 +1,23 @@
+# Silicon, diamond structure (Fd-3m, origin choice 1).
+# Lattice parameter a = 5.431 Angstrom (room-temperature value; cf. CODATA
+# recommended Si lattice spacing d220 = 192.0155716 pm -> a = 5.43102 Angstrom).
+# Written for FORMA; CC0-1.0.
+data_Si
+_chemical_name_common 'Silicon'
+_chemical_formula_sum 'Si'
+_cell_length_a 5.431
+_cell_length_b 5.431
+_cell_length_c 5.431
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_IT_number 227
+_symmetry_space_group_name_H-M 'F d -3 m :1'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+Si1 Si 0.00000 0.00000 0.00000 1.0

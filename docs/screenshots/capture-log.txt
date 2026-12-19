@@ -1,0 +1,15 @@
+﻿screenshot C:\Forma\docs\screenshots\01-silicon_1586x992_100pct.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\02-conformer_1586x992_100pct.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\03-orbital_1586x992_100pct.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\04-salt_1586x992_100pct.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\05-ethanol_1586x992_100pct.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\06-hydrogen-3pz_1586x992_100pct.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\silicon_3840x2160_200pct.png 3840x2160 (dpr 2.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\silicon_1280x800_100pct.png 1280x800 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\silicon_1586x992_150pct.png 2379x1488 (dpr 1.50, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\conformer_1280x800_100pct.png 1280x800 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\orbital_1280x800_100pct.png 1280x800 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\silicon_quad_1586x992.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\orbital_pathtraced_1586x992.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\nucleus_1586x992.png 1586x992 (dpr 1.00, backend vulkan): ok
+screenshot C:\Forma\docs\screenshots\crambin_1586x992.png 1586x992 (dpr 1.00, backend vulkan): ok

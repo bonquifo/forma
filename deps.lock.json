@@ -1,0 +1,89 @@
+﻿{
+    "schema":  1,
+    "generated":  "2026-12-18",
+    "toolchain":  {
+                      "msvc":  "14.50.35717 (Visual Studio 2026 Community)",
+                      "cmake":  "4.4.2",
+                      "ninja":  "VS-bundled",
+                      "vulkan_sdk":  "1.4.350.0",
+                      "cuda_toolkit":  "13.1 (nvcc, CUDA Runtime 13.1.80; optional, FORMA_WITH_CUDA=AUTO)"
+                  },
+    "packages":  {
+                     "qt":  "6.12.1 (msvc2022_64 binaries, download.qt.io online repository, build 202611180427)",
+                     "boost":  "1.90.0 (subset, static)",
+                     "zlib":  "1.3.1 (static)",
+                     "gemmi":  "0.7.5 (static)",
+                     "rdkit":  "Release_2026_09_3 (static, no Python, no InChI/Avalon/Coordgen)",
+                     "cuda_runtime":  "13.1.80 (cudart_static, linked into FORMA.exe; no CUDA DLL is shipped)"
+                 },
+    "licenses":  {
+                     "qt":  "LGPL-3.0-only (dynamically linked)",
+                     "boost":  "BSL-1.0",
+                     "zlib":  "Zlib",
+                     "gemmi":  "MPL-2.0",
+                     "rdkit":  "BSD-3-Clause",
+                     "cuda_runtime":  "NVIDIA CUDA Toolkit EULA (cudart_static.lib is listed as distributable in Attachment A)"
+                 },
+    "archives":  [
+                     {
+                         "name":  "6.12.1-0-202611180427opengl32sw-64-mesa_11_2_2-signed_sha256.7z",
+                         "sha256":  "0A3913BA2B7472043A5EB7CBB5D081CF8753AE76FEA92856545E9B54C8A8B9EA",
+                         "bytes":  5474526
+                     },
+                     {
+                         "name":  "6.12.1-0-202611180427qtbase-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z",
+                         "sha256":  "7E96DAC9569F350C4E328BE9F4A53ED18175EBFEEC3E997CDD16832582CEB71E",
+                         "bytes":  40457937
+                     },
+                     {
+                         "name":  "6.12.1-0-202611180427qtdeclarative-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z",
+                         "sha256":  "00E0C3B59893FDB19379A50D695A795BA0264C5038C99B6F291F5B42752EBBE1",
+                         "bytes":  199640564
+                     },
+                     {
+                         "name":  "6.12.1-0-202611180427qtimageformats-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z",
+                         "sha256":  "5F757033000ABA6F7E60B0886333C2BAF8FD81B94BE0F4D7BD48E4732B094612",
+                         "bytes":  1055282
+                     },
+                     {
+                         "name":  "6.12.1-0-202611180427qtshadertools-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z",
+                         "sha256":  "3786E83A79860AA5974384466D6245E4A14651B0F2BF8CEEEF95F48F92E8DF27",
+                         "bytes":  3361475
+                     },
+                     {
+                         "name":  "6.12.1-0-202611180427qtsvg-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z",
+                         "sha256":  "A45551F4E5876AD1B2CD8D969967F78F5040F3C31CF9991892A3DA130B8EE739",
+                         "bytes":  690396
+                     },
+                     {
+                         "name":  "6.12.1-0-202611180427qttools-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z",
+                         "sha256":  "38870D9905D612D6801D2B2E0D2A1E48DC84A641F0674EE7106DF3A80F820215",
+                         "bytes":  27361239
+                     },
+                     {
+                         "name":  "6.12.1-0-202611180427qttranslations-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z",
+                         "sha256":  "716A4C98A0A9DB9F1EF043BE44EAC7A711E165F19E7B882625BA311617298A3E",
+                         "bytes":  2033078
+                     },
+                     {
+                         "name":  "boost-1.90.0-cmake.tar.xz",
+                         "sha256":  "ACA59F889F0F32028AD88BA6764582B63C916CE5F77B31289AD19421A96C555F",
+                         "bytes":  101592940
+                     },
+                     {
+                         "name":  "gemmi-0.7.5.tar.gz",
+                         "sha256":  "9E2A8A51E62C69BF43F62AADF527CA4312860DE8A36C12A8747D3E8AE556F0B3",
+                         "bytes":  2096501
+                     },
+                     {
+                         "name":  "rdkit-Release_2026_09_3.tar.gz",
+                         "sha256":  "3C7C113CCD3E9196F7914D895839E23A3C937DA1228B9E0C1C4B50558FE17D75",
+                         "bytes":  84799004
+                     },
+                     {
+                         "name":  "zlib-1.3.1.tar.gz",
+                         "sha256":  "9A93B2B7DFDAC77CEBA5A558A580E74667DD6FEDE4585B91EEFB60F03B72DF23",
+                         "bytes":  1512791
+                     }
+                 ]
+}

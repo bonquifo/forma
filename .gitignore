@@ -1,0 +1,9 @@
+/.deps/
+/build/
+/dist/
+/out/
+*.user
+.vs/
+__pycache__/
+/tests/output/
+*.log

@@ -1,0 +1,5 @@
+# FORMA is developed with LF line endings. Check them out as LF everywhere, including CI runners
+# (core.autocrlf=true), so sources, samples and test data are byte-identical on every machine.
+* text=auto eol=lf
+*.png binary
+*.ico binary
