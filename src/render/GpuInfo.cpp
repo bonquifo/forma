@@ -424,6 +424,13 @@ int windowsGpuPreference() {
     return parseGpuPreference(QString::fromWCharArray(value));
 }
 
+// WARP, and the Microsoft Basic Render Driver that Windows renders with when no GPU driver is
+// installed (virtual machines, cloud and CI hosts). DXGI does not flag the latter as software, so it
+// is recognized by its IDs, as Microsoft documents and Qt's Direct3D backends do.
+bool isSoftwareAdapter(const DXGI_ADAPTER_DESC1& d) {
+    return (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0 || (d.VendorId == 0x1414 && d.DeviceId == 0x8c);
+}
+
 void enumerate(GpuInventory& inv) {
     inv.physicalMemory = physicalMemoryBytes();
     inv.windowsPreference = windowsGpuPreference();
@@ -441,7 +448,7 @@ void enumerate(GpuInventory& inv) {
         a.luid = luidValue(d.AdapterLuid);
         a.dedicatedVideoMemory = d.DedicatedVideoMemory;
         a.sharedSystemMemory = d.SharedSystemMemory;
-        a.software = (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0;
+        a.software = isSoftwareAdapter(d);
         a.dxgiIndex = int(i);
         a.laptop = a.name.contains(QLatin1String("Laptop"), Qt::CaseInsensitive) || a.name.contains(QLatin1String("Max-Q"), Qt::CaseInsensitive);
         LARGE_INTEGER umd{};
@@ -460,7 +467,7 @@ void enumerate(GpuInventory& inv) {
             ComPtr<IDXGIAdapter1> ad;
             if (FAILED(f6->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_MINIMUM_POWER, __uuidof(IDXGIAdapter1), reinterpret_cast<void**>(&ad)))) break;
             DXGI_ADAPTER_DESC1 d{};
-            if (FAILED(ad->GetDesc1(&d)) || (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) continue;
+            if (FAILED(ad->GetDesc1(&d)) || isSoftwareAdapter(d)) continue;
             inv.powerSaving = indexOfLuid(inv, luidValue(d.AdapterLuid));
         }
     }

@@ -468,6 +468,8 @@ private slots:
             anyHardware |= !a.software;
             anyNvidia |= a.isNvidia() && !a.software;
             QVERIFY2(!a.name.isEmpty(), "adapter without a name");
+            // Windows' Basic Render Driver (no GPU driver installed) renders with WARP on the CPU
+            if (a.vendorId == 0x1414 && a.deviceId == 0x8c) QVERIFY2(a.software, qPrintable(a.name));
             if (a.isNvidia() && a.nvml) {
                 // NVML answered: the classifier has what it needs
                 QVERIFY2(a.cudaCores > 0 && a.maxGraphicsClockMHz > 0 && a.ccMajor > 0, qPrintable(a.name));
