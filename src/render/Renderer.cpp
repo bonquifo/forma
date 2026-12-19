@@ -153,7 +153,9 @@ void Renderer::setRhi(QRhi* rhi, bool reportDevice) {
     d.name = QString::fromUtf8(di.deviceName);
     d.vendorId = uint32_t(di.vendorId);
     d.deviceId = uint32_t(di.deviceId);
-    d.software = di.deviceType == QRhiDriverInfo::CpuDevice;
+    // Windows' Basic Render Driver (no GPU driver installed) renders with WARP but is not reported as
+    // a CPU device; it is recognized by its IDs, as in GpuInfo
+    d.software = di.deviceType == QRhiDriverInfo::CpuDevice || (d.vendorId == 0x1414 && d.deviceId == 0x8c);
     d.textureSizeMax = rhi->resourceLimit(QRhi::TextureSizeMax);
     for (int c : rhi->supportedSampleCounts()) d.maxSampleCount = std::max(d.maxSampleCount, c);
     d.timestamps = rhi->isFeatureSupported(QRhi::Timestamps);

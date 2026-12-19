@@ -22,7 +22,8 @@ string(REGEX MATCH "qrc:/[^ ]+\\.qml:[0-9]+" qmlerr "${err}")
 if(qmlerr)
     message(FATAL_ERROR "QML warning/error reported: ${qmlerr}")
 endif()
-# The app falls back to grabbing after 60 s if the scene never settles; treat that as a failure.
-if(secs GREATER 45)
+# The app grabs the window after 60 s even if the scene never settles; it reports which it was.
+# (No fixed time limit: Windows' software rasterizer on a small CI machine needs most of a minute.)
+if(NOT err MATCHES ": ok, settled after")
     message(FATAL_ERROR "scene did not settle (took ${secs} s)")
 endif()

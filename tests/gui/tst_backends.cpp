@@ -116,6 +116,8 @@ private slots:
         const Shot s = render(scene, backend);
         if (!s.error.isEmpty()) QFAIL(qPrintable(s.error));
         if (s.backend != reported) QSKIP(qPrintable(QStringLiteral("%1 is not available here (got %2)").arg(backend, s.backend)));
+        // WARP must render on the software rasterizer, not on the GPU FORMA chose
+        if (backend == QLatin1String("warp")) QVERIFY2(s.device.contains(QLatin1String("Basic Render Driver")), qPrintable(s.device));
         compare(ref, s, scene + QLatin1Char('/') + backend);
     }
 

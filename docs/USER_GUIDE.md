@@ -199,7 +199,9 @@ The full `.forma` format is documented in `PROJECT_SCHEMA.md`.
 The viewport renders with the GPU: Vulkan by default, then Direct3D 12 or OpenGL 3.3 if Vulkan is
 unavailable. On a machine without a working GPU driver, FORMA uses Direct3D 12 on WARP, Windows'
 software rasterizer, which is slower but complete. The About dialog shows the backend in use, and
-`FORMA.exe --backend vulkan|d3d12|opengl|warp` forces one. It uses soft studio lighting, ambient occlusion, a ground shadow and
+`FORMA.exe --backend vulkan|d3d12|d3d11|opengl|warp` requests one; if this machine cannot provide it
+(no Vulkan driver, or OpenGL older than 3.3), FORMA says so in its log and chooses automatically.
+The viewport uses soft studio lighting, ambient occlusion, a ground shadow and
 anti-aliasing. When the view stops moving, the image keeps refining for a few frames.
 
 ### GPU detection and graphics quality

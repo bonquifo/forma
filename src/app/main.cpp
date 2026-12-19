@@ -91,10 +91,22 @@ static void openLogFile() {
 // discrete NVIDIA GPU. FORMA chooses the adapter itself (GpuInfo) and tells Qt which one to use;
 // an explicit QT_D3D_ADAPTER_INDEX / QT_VK_PHYSICAL_DEVICE_INDEX in the environment still wins.
 static const GpuAdapter* g_adapter = nullptr;
+static bool g_d3dAdapterIndexSet = false;   // QT_D3D_ADAPTER_INDEX comes from selectD3DAdapter()
 
 static void selectD3DAdapter() {
-    if (g_adapter && g_adapter->dxgiIndex >= 0 && !qEnvironmentVariableIsSet("QT_D3D_ADAPTER_INDEX"))
+    if (g_adapter && g_adapter->dxgiIndex >= 0 && !qEnvironmentVariableIsSet("QT_D3D_ADAPTER_INDEX")) {
         qputenv("QT_D3D_ADAPTER_INDEX", QByteArray::number(g_adapter->dxgiIndex));
+        g_d3dAdapterIndexSet = true;
+    }
+}
+
+// For Direct3D on WARP, Windows' software rasterizer: Qt honours its prefer-software flag only when
+// no adapter index is requested, so the index FORMA set for the chosen GPU is taken back.
+static void dropD3DAdapterIndex() {
+    if (g_d3dAdapterIndexSet) {
+        qunsetenv("QT_D3D_ADAPTER_INDEX");
+        g_d3dAdapterIndexSet = false;
+    }
 }
 
 #if QT_CONFIG(vulkan)
@@ -134,101 +146,103 @@ static void selectVulkanDevice(QVulkanInstance& inst) {
 #endif
 
 // ------------------------------------------------------------------ backend selection
-static QString probeBackend(const QString& requested) {
-    selectD3DAdapter();
-    auto apiFor = [](const QString& n) {
-        if (n == QLatin1String("vulkan")) return QSGRendererInterface::Vulkan;
-        if (n == QLatin1String("d3d12")) return QSGRendererInterface::Direct3D12;
-        if (n == QLatin1String("d3d11")) return QSGRendererInterface::Direct3D11;
-        if (n == QLatin1String("opengl")) return QSGRendererInterface::OpenGL;
-        return QSGRendererInterface::Unknown;
-    };
-    if (requested == QLatin1String("warp")) {
+// Each check creates the API's device (and throws it away) to prove that FORMA can render with it.
+#if QT_CONFIG(vulkan)
+static bool vulkanUsable() {
+    // an instance and a usable device; selects the chosen adapter's physical device
+    QVulkanInstance inst;
+    inst.setApiVersion(QVersionNumber(1, 1));
+    inst.setExtensions(QRhiVulkanInitParams::preferredInstanceExtensions());
+    if (!inst.create()) return false;
+    selectVulkanDevice(inst);
+    QRhiVulkanInitParams params;
+    params.inst = &inst;
+    return std::unique_ptr<QRhi>(QRhi::create(QRhi::Vulkan, &params)) != nullptr;
+}
+#endif
+
+static bool openglUsable() {
+    // OpenGL only when the driver offers 3.3 or newer (the shaders need GLSL 330)
+    QSurfaceFormat fmt;
+    fmt.setVersion(3, 3);
+    fmt.setProfile(QSurfaceFormat::CoreProfile);
+    QOffscreenSurface surface;
+    surface.setFormat(fmt);
+    surface.create();
+    QOpenGLContext ctx;
+    ctx.setFormat(fmt);
+    return ctx.create() && ctx.format().version() >= qMakePair(3, 3);
+}
+
+#ifdef Q_OS_WIN
+static bool d3d12Usable(bool software) {
+    if (software) dropD3DAdapterIndex();
+    QRhiD3D12InitParams params;
+    return std::unique_ptr<QRhi>(QRhi::create(QRhi::D3D12, &params, software ? QRhi::PreferSoftwareRenderer : QRhi::Flags())) != nullptr;
+}
+
+static bool d3d11Usable() {
+    QRhiD3D11InitParams params;
+    return std::unique_ptr<QRhi>(QRhi::create(QRhi::D3D11, &params)) != nullptr;
+}
+#endif
+
+static bool backendUsable(const QString& name) {
+#if QT_CONFIG(vulkan)
+    if (name == QLatin1String("vulkan")) return vulkanUsable();
+#endif
+#ifdef Q_OS_WIN
+    if (name == QLatin1String("d3d12")) return d3d12Usable(false);
+    if (name == QLatin1String("d3d11")) return d3d11Usable();
+#endif
+    if (name == QLatin1String("opengl")) return openglUsable();
+    return false;
+}
+
+static QString useBackend(const QString& name) {
+    if (name == QLatin1String("d3d12-warp")) {
         // Direct3D 12 on the WARP software rasterizer (no GPU driver needed).
+        dropD3DAdapterIndex();
         qputenv("QSG_RHI_PREFER_SOFTWARE_RENDERER", "1");
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D12);
-        return QStringLiteral("d3d12-warp");
+    } else if (name == QLatin1String("vulkan")) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Vulkan);
+    } else if (name == QLatin1String("d3d12")) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D12);
+    } else if (name == QLatin1String("d3d11")) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
+    } else {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     }
+    return name;
+}
+
+static QString probeBackend(const QString& requested) {
+    selectD3DAdapter();
+    if (requested == QLatin1String("warp")) return useBackend(QStringLiteral("d3d12-warp"));
     if (!requested.isEmpty() && requested != QLatin1String("auto")) {
-#if QT_CONFIG(vulkan)
-        if (requested == QLatin1String("vulkan")) {
-            QVulkanInstance inst;
-            inst.setApiVersion(QVersionNumber(1, 1));
-            if (inst.create()) selectVulkanDevice(inst);
-        }
-#endif
-        QQuickWindow::setGraphicsApi(apiFor(requested));
-        return requested;
+        // A requested API that this machine cannot provide would leave the window without a
+        // renderer (or, with OpenGL older than 3.3, with an empty viewport): choose another one.
+        if (backendUsable(requested)) return useBackend(requested);
+        qWarning("FORMA: the %s graphics API is not available on this machine; choosing one automatically",
+                 qPrintable(requested));
     }
 #if QT_CONFIG(vulkan)
-    {
-        // Vulkan is the default when an instance and a usable device can actually be created.
-        QVulkanInstance inst;
-        inst.setApiVersion(QVersionNumber(1, 1));
-        inst.setExtensions(QRhiVulkanInitParams::preferredInstanceExtensions());
-        if (inst.create()) {
-            selectVulkanDevice(inst);
-            QRhiVulkanInitParams params;
-            params.inst = &inst;
-            std::unique_ptr<QRhi> rhi(QRhi::create(QRhi::Vulkan, &params));
-            if (rhi) {
-                rhi.reset();
-                QQuickWindow::setGraphicsApi(QSGRendererInterface::Vulkan);
-                return QStringLiteral("vulkan");
-            }
-        }
-    }
+    // Vulkan is the default when an instance and a usable device can actually be created.
+    if (vulkanUsable()) return useBackend(QStringLiteral("vulkan"));
 #endif
 #ifdef Q_OS_WIN
-    {
-        QRhiD3D12InitParams params;
-        std::unique_ptr<QRhi> rhi(QRhi::create(QRhi::D3D12, &params));
-        if (rhi) {
-            QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D12);
-            return QStringLiteral("d3d12");
-        }
-    }
+    if (d3d12Usable(false)) return useBackend(QStringLiteral("d3d12"));
 #endif
-    {
-        // OpenGL only when the driver offers 3.3 or newer (the shaders need GLSL 330).
-        QSurfaceFormat fmt;
-        fmt.setVersion(3, 3);
-        fmt.setProfile(QSurfaceFormat::CoreProfile);
-        QOffscreenSurface surface;
-        surface.setFormat(fmt);
-        surface.create();
-        QOpenGLContext ctx;
-        ctx.setFormat(fmt);
-        if (ctx.create() && ctx.format().version() >= qMakePair(3, 3)) {
-            QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
-            return QStringLiteral("opengl");
-        }
-    }
+    if (openglUsable()) return useBackend(QStringLiteral("opengl"));
 #ifdef Q_OS_WIN
-    {
-        // No usable GPU driver: Direct3D 12 on WARP, Windows' software rasterizer. (Qt's bundled
-        // Mesa llvmpipe only offers OpenGL 3.0, which cannot run FORMA's instanced pipelines.)
-        QRhiD3D12InitParams params;
-        std::unique_ptr<QRhi> rhi(QRhi::create(QRhi::D3D12, &params, QRhi::PreferSoftwareRenderer));
-        if (rhi) {
-            rhi.reset();
-            qputenv("QSG_RHI_PREFER_SOFTWARE_RENDERER", "1");
-            QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D12);
-            return QStringLiteral("d3d12-warp");
-        }
-    }
-    {
-        // Last resort.
-        QRhiD3D11InitParams params;
-        std::unique_ptr<QRhi> rhi(QRhi::create(QRhi::D3D11, &params));
-        if (rhi) {
-            QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
-            return QStringLiteral("d3d11");
-        }
-    }
+    // No usable GPU driver: Direct3D 12 on WARP, Windows' software rasterizer. (Qt's bundled
+    // Mesa llvmpipe only offers OpenGL 3.0, which cannot run FORMA's instanced pipelines.)
+    if (d3d12Usable(true)) return useBackend(QStringLiteral("d3d12-warp"));
+    // Last resort.
+    if (d3d11Usable()) return useBackend(QStringLiteral("d3d11"));
 #endif
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
-    return QStringLiteral("opengl");
+    return useBackend(QStringLiteral("opengl"));
 }
 
 static double workingSetMB(bool peak) {
@@ -508,8 +522,10 @@ int main(int argc, char* argv[]) {
                 QImage img = window->grabWindow();
                 QDir().mkpath(QFileInfo(out).absolutePath());
                 const bool ok = !img.isNull() && img.save(out);
-                fprintf(stderr, "screenshot %s %dx%d (dpr %.2f, backend %s): %s\n", qPrintable(out), img.width(), img.height(),
-                        window->effectiveDevicePixelRatio(), qPrintable(backend), ok ? "ok" : "FAILED");
+                // after 60 s the window is grabbed even if the scene never settled; say which it was
+                fprintf(stderr, "screenshot %s %dx%d (dpr %.2f, backend %s): %s, %s after %.1f s\n", qPrintable(out), img.width(),
+                        img.height(), window->effectiveDevicePixelRatio(), qPrintable(backend), ok ? "ok" : "FAILED",
+                        stableTicks >= 4 ? "settled" : "NOT settled", elapsed->elapsed() / 1000.0);
                 app.exit(ok ? 0 : 3);
             }
         });
